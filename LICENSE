@@ -19,17 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party assets in this repository are NOT covered by the MIT license
-above — each keeps its own license:
-
-- `assets/models/hoodie_0_ukm7.glb` ("Hoodie Base" by IssacMakes) —
-  Sketchfab standard license, which does not allow redistributing the
-  model file itself.
-- `assets/models/t_shirt.glb` ("T-Shirt" by funlab117) — CC BY, credit
-  the author when sharing.
-- `assets/models/sweatshirts.glb` — Sketchfab export; check its license
-  before redistributing.
-- three.js (`assets/js/vendor/three.bundle.js`) — MIT-licensed.
