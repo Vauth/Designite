@@ -7,6 +7,7 @@
   <img src="https://img.shields.io/badge/three.js-bundled-e8480f?style=flat-square" alt="three.js bundled">
   <img src="https://img.shields.io/badge/build-none-e8480f?style=flat-square" alt="No build step">
   <img src="https://img.shields.io/badge/WebGL-required-e8480f?style=flat-square" alt="WebGL required">
+  <a href="https://github.com/Vauth/Designite"><img src="https://img.shields.io/badge/GitHub-Vauth%2FDesignite-e8480f?style=flat-square&amp;logo=github&amp;logoColor=white" alt="GitHub — Vauth/Designite"></a>
 </p>
 
 <p align="center"><b>Design hoodies, t-shirts &amp; sweatshirts in real 3D.</b> Pick a colour, upload your logo, place it right on the cloth.</p>
