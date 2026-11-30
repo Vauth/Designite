@@ -1589,7 +1589,7 @@
       // dragged print's row, or a keyboard user loses their place
       // after every canvas drag.
       var rowMain = document.querySelector('[data-lid="' + L.id + '"] .layer-main');
-      if (rowMain) rowMain.focus();
+      if (rowMain) rowMain.focus({ preventScroll: true });
     }
     stage.addEventListener('pointerdown', function (e) {
       if (e.target !== canvas) return; // presses on stage buttons stay button presses
@@ -1816,7 +1816,7 @@
     /* --- color swatches --- */
     var swWrap = $('swatches');
     function clearSwatches() {
-      swWrap.querySelectorAll('.sw, .sw-color').forEach(function (s) {
+      swWrap.querySelectorAll('.sw, .sw-color, .sw-disc').forEach(function (s) {
         s.classList.remove('on');
         if (s.classList.contains('sw')) s.setAttribute('aria-pressed', 'false');
       });
@@ -1839,10 +1839,16 @@
     customInput.type = 'color'; customInput.value = '#7c5cff';
     customInput.className = 'sw-color'; customInput.title = 'Custom color';
     customInput.setAttribute('aria-label', 'Custom fabric color');
+    // The visible circle is a plain CSS disc showing the custom value;
+    // the native input is transparent on top and opens the picker.
+    var customDisc = document.createElement('span');
+    customDisc.className = 'sw-disc'; customDisc.setAttribute('aria-hidden', 'true');
+    customDisc.style.background = customInput.value;
     customInput.addEventListener('input', function () {
       state.color = { name: 'Custom', hex: customInput.value };
       clearSwatches();
-      customInput.classList.add('on');
+      customDisc.style.background = customInput.value;
+      customDisc.classList.add('on');
       applyColor();
     });
     // The custom slot keeps its own value instead of mirroring the active preset
@@ -1850,6 +1856,7 @@
     var customWrap = document.createElement('span');
     customWrap.className = 'sw-custom';
     customWrap.appendChild(customInput);
+    customWrap.appendChild(customDisc);
     var customPlus = document.createElement('span');
     customPlus.className = 'sw-plus'; customPlus.textContent = '+'; customPlus.setAttribute('aria-hidden', 'true');
     customWrap.appendChild(customPlus);
@@ -1964,7 +1971,13 @@
     // 'nearest' only scrolls when the editor is not already visible.
     function revealEditor() {
       var ed = document.querySelector('#editorMount .editor');
-      if (ed) ed.scrollIntoView({ block: 'nearest' });
+      if (!ed) return;
+      ed.scrollIntoView({ block: 'nearest' });
+      // Phones keep the stage stuck to the top: 'nearest' parks a tall
+      // editor with its heading underneath it — nudge it clear.
+      if (getComputedStyle(stage).position !== 'sticky') return;
+      var under = stage.getBoundingClientRect().bottom + 12 - ed.getBoundingClientRect().top;
+      if (under > 0) window.scrollBy(0, -under);
     }
     function renderLayers() {
       var list = $('layerList');
@@ -2012,7 +2025,7 @@
           // renderLayers rebuilds the list DOM: hand focus back to the same row,
           // or a keyboard user loses their place on every interaction.
           var m = document.querySelector('[data-lid="' + L.id + '"] .layer-main');
-          if (m) m.focus();
+          if (m) m.focus({ preventScroll: true });
           // The editor opens below the list: bring it into view, or a laptop
           // user sees nothing change after selecting a print.
           if (state.selectedId === L.id) revealEditor();
@@ -2020,7 +2033,7 @@
         row.querySelector('[data-act="vis"]').addEventListener('click', function () {
           L.visible = !L.visible; scheduleDecals(); renderLayers();
           var v = document.querySelector('[data-lid="' + L.id + '"] [data-act="vis"]');
-          if (v) v.focus();
+          if (v) v.focus({ preventScroll: true });
         });
         row.querySelector('[data-act="up"]').addEventListener('click', function () { moveLayer(L.id, -1); });
         row.querySelector('[data-act="down"]').addEventListener('click', function () { moveLayer(L.id, 1); });
@@ -2031,7 +2044,7 @@
           // list is now empty) — never the void.
           var rows = document.querySelectorAll('#layerList .layer');
           var next = rows.length ? rows[Math.min(idx, rows.length - 1)].querySelector('.layer-main') : $('uploadBtn');
-          if (next) next.focus();
+          if (next) next.focus({ preventScroll: true });
         });
         list.appendChild(row);
       });
