@@ -10,8 +10,6 @@
 
 <p align="center"><b>Design hoodies, t-shirts &amp; sweatshirts in real 3D.</b> Pick a colour, upload your logo, place it right on the cloth.</p>
 
-<p align="center"><a href="https://vauth.github.io/Designite/"><img src="https://img.shields.io/badge/Live_Demo-Try_it_now-e8480f?style=flat" alt="Try the live demo"></a></p>
-
 <p align="center">
   <a href="https://vauth.github.io/Designite/"><img src="docs/screenshot.png" alt="Designite in dark mode — a white hoodie with a Designite print on the chest" width="100%"></a>
 </p>
