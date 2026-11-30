@@ -199,7 +199,7 @@
       .editor-actions .btn{ flex:1 1 38%; white-space:nowrap; }
       .fineprint{ font-size:12px; color:var(--muted); font-weight:600; line-height:1.55; margin-top:12px; }
       .fineprint a{ color:var(--accent); font-weight:700; }
-      .fineprint.brand{ color:var(--ink); font-weight:800; }
+      .fineprint.brand{ color:var(--ink); font-weight:800; text-align:center; }
       .toast{
         position:fixed; left:50%; bottom:128px; transform:translate(-50%,20px); z-index:50;
         background:var(--ink); color:var(--bg); font-weight:700; font-size:13.5px;
