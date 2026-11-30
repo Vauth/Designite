@@ -15,6 +15,7 @@ rotate it by hand, right on the cloth. The garments are real 3D model files
 so it wraps around every curve and fold instead of sitting on top like a
 flat sticker.
 
+
 ## Live demo
 
 **https://vauth.github.io/Designite/**
@@ -36,16 +37,6 @@ flat sticker.
   still of their first frame. Several images can be picked or dropped at
   once — each one becomes its own print, cascaded across the chest so
   they do not land exactly on top of each other.
-- **Add text** — type your own text, pick a font (Sans, Serif, Mono,
-  Display or Script), size and colour, and add it as a print. Text
-  prints are ordinary prints: they move, resize, rotate, flip and layer
-  like a logo, and a selected text print can be reworded, restyled or
-  recoloured in the editor — the print on the garment updates live.
-- **Freehand drawing** — draw on a pad with mouse or touch (brush
-  colour and size, eraser, clear), then add the drawing as a print.
-  The pad has a transparent background, so only the strokes print.
-  Drawings are ordinary prints too: they move, resize, rotate, flip
-  and layer like a logo.
 - **Move, resize and rotate on the garment** — drag the print's body to
   move it anywhere on the cloth (chest, back, sleeves, hood, sides,
   hem), drag a corner to resize, drag the top handle to rotate. The
@@ -106,7 +97,7 @@ and the page works under a project subpath such as
     ├── css/
     │   └── styles.css          # All page styles
     ├── js/
-    │   ├── app.js              # App logic: garments, colour, prints (logo, text, drawing), UI
+    │   ├── app.js              # App logic: garments, colour, logo prints, UI
     │   ├── error-handler.js    # Global error handler (benign three.js noise filtered)
     │   └── vendor/
     │       └── three.bundle.js # Pinned three.js + GLTFLoader/OrbitControls bundle
@@ -227,14 +218,10 @@ than stickers.
 
 - Garments: hoodie, t-shirt and sweatshirt
 - Garment colour (presets + custom picker)
-- Upload a transparent logo/image, add text or draw, place it on the front or back, drag
+- Upload a transparent logo/image, place it on the front or back, drag
   to move, handles to resize/rotate, layer ordering with move up/down
-- **Add text** — type, pick a font, size and colour, add it as a print,
-  and edit it later from the selected print's editor.
-- **Freehand drawing** — a draw pad (brush, eraser, clear); the drawing
-  becomes a print like any other.
 - Snapshot / download as PNG
-- No sizes, prices or built-in graphics
+- No sizes, prices, built-in graphics, or text printing
 
 ## Licence notes
 

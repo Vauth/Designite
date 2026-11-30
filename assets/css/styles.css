@@ -22,11 +22,6 @@
       }
       button,select,input:not([type="checkbox"]){ min-height:2.25rem; }
       button{ font-family:inherit; cursor:pointer; }
-      select, input[type="text"], textarea{
-        width:100%; border:1.5px solid var(--line); border-radius:11px; background:var(--panel);
-        color:var(--ink); font:inherit; font-weight:600; padding:8px 10px;
-      }
-      textarea{ resize:vertical; min-height:64px; line-height:1.4; }
       h1,h2,h3{ font-family:"Sora",sans-serif; margin:0; }
       .layout{
         display:grid; grid-template-columns:minmax(0,1fr) 400px; height:100vh; height:100dvh;
@@ -191,16 +186,6 @@
       .icon-btn.danger{ color:#c62f1d; }
       .editor{ border:1px solid var(--line); border-radius:14px; padding:14px; background:var(--panel2); margin-top:4px; }
       .editor h3{ font-size:13px; margin-bottom:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .sub-block + .sub-block{ margin-top:16px; padding-top:16px; border-top:1px solid var(--line); }
-      .sub-head{ font-size:13px; margin:0 0 10px; }
-      .ctl-row{ display:flex; gap:10px; }
-      .ctl-row .ctl{ flex:1; min-width:0; }
-      #drawPad{
-        width:100%; display:block; border:1.5px solid var(--line); border-radius:14px;
-        background:repeating-conic-gradient(#c9ccd1 0% 25%, #eef0f2 0% 50%) 0 0/18px 18px;
-        touch-action:none; cursor:crosshair; margin-bottom:12px;
-      }
-      @media (prefers-color-scheme: dark){ #drawPad{ background:repeating-conic-gradient(#3a3b42 0% 25%, #26272d 0% 50%) 0 0/18px 18px; } }
       .editor .tip{ font-size:12px; color:var(--muted); font-weight:600; line-height:1.5; margin:0 0 12px; }
       .ctl{ margin-bottom:12px; }
       .ctl:last-child{ margin-bottom:0; }
