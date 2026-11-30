@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Design a hoodie or t-shirt in real 3D: pick a fabric color, upload your logo or artwork, and drag it anywhere on the garment — front, back, sleeves or hood." />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e8eaed" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e0f12" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml"> />
+    <title>3D Hoodie &amp; T-Shirt Customizer</title>
+    <!-- Webfonts load via JS (below) after first paint, so a slow font CDN can
+         never hold up the page itself; system fonts carry the UI until they land. -->
+    <link rel="stylesheet" href="assets/css/styles.css">
+  </head>
+  <body>
+    <div class="layout">
+      <!-- ================= STAGE ================= -->
+      <section class="stage" id="stage" aria-label="3D preview">
+        <canvas id="gl" aria-label="3D garment preview. Drag to orbit the garment; drag a print to move it on the cloth."></canvas>
+        <div id="errbox" role="alert"></div>
+        <div class="loading" id="loading" role="status" aria-live="polite">
+          <div class="box"><div class="spinner" aria-hidden="true"></div><span id="loadingTxt">Loading the hoodie…</span></div>
+        </div>
+        <div class="stage-top">
+          <div class="stage-title">
+            <h1>Design it. See it in 3D.</h1>
+            <p>Real 3D garments — pick a color, upload your logo, and place it right on the cloth.</p>
+          </div>
+        </div>
+        <div class="drag-hint" id="dragHint">Drag a print to move it anywhere · Corners resize · Top handle rotates</div>
+        <div class="stage-bottom">
+          <div class="viewbar" role="group" aria-label="Camera views">
+            <button type="button" data-view="front" aria-pressed="false">Front</button>
+            <button type="button" data-view="angle" class="on" aria-pressed="true">¾ View</button>
+            <button type="button" data-view="back" aria-pressed="false">Back</button>
+            <button type="button" data-view="side" aria-pressed="false">Side</button>
+          </div>
+          <div class="stage-actions">
+            <button type="button" class="tool-btn" id="spinBtn" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg>
+              Auto-spin
+            </button>
+            <button type="button" class="tool-btn" id="shotBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg>
+              Snapshot
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PANEL ================= -->
+      <aside class="panel">
+        <section class="sec" aria-labelledby="h-garment">
+          <div class="sec-head"><h2 id="h-garment">1 · Garment</h2><span class="note">Real 3D models</span></div>
+          <div class="garment-grid" id="garmentGrid"></div>
+        </section>
+
+        <section class="sec" aria-labelledby="h-color">
+          <div class="sec-head"><h2 id="h-color">2 · Color</h2></div>
+          <div class="swatches" id="swatches"></div>
+          <div class="color-row">
+            <div>
+              <div class="color-name" id="colorName">Jet Black</div>
+              <div class="color-hex" id="colorHex">#17181c</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sec" aria-labelledby="h-print">
+          <div class="sec-head"><h2 id="h-print">3 · Add your logo</h2></div>
+          <div class="drop" id="drop">
+            <strong>Your logo or artwork</strong>
+            <p>Drop a PNG, JPG, WebP or GIF here, or click to browse — transparent backgrounds print exactly as-is, with no box around your art. The print is projected onto the fabric, so it wraps around every curve and fold, anywhere on the garment — chest, sleeves, hood, back. Animated GIFs print as a still of their first frame.</p>
+            <button type="button" class="btn" id="uploadBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v4h16v-4"/></svg>
+              Upload image
+            </button>
+            <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+          </div>
+        </section>
+
+        <section class="sec" aria-labelledby="h-layers">
+          <div class="sec-head"><h2 id="h-layers">4 · Your prints</h2><span class="note" id="layerCount">None yet</span></div>
+          <div id="layerList"></div>
+          <div id="editorMount"></div>
+        </section>
+
+        <section class="sec" aria-labelledby="h-download">
+          <div class="sec-head"><h2 id="h-download">5 · Keep it</h2></div>
+          <button type="button" class="btn accent block" id="downloadBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 20h16"/></svg>
+            Download my design (PNG)
+          </button>
+          <p class="fineprint">The download saves a transparent-background PNG of your garment from the current camera angle — ready to share or drop into a mockup.</p>
+          <p class="fineprint">3D models via Sketchfab: <a href="https://sketchfab.com/3d-models/hoodie-base-5461a24c971c4e7e9c73100948bb3a0f" target="_blank" rel="noopener">Hoodie Base</a> · <a href="https://sketchfab.com/3d-models/t-shirt-c1a3e5eb9b5445f4b7d4be82f1127eba" target="_blank" rel="noopener">T-Shirt</a> (CC BY).</p>
+        </section>
+      </aside>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script src="assets/js/vendor/three.bundle.js"></script>
+    <script src="assets/js/error-handler.js"></script>
+    <script src="assets/js/app.js"></script>
+  </body>
+</html>
