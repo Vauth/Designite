@@ -4,13 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Design a hoodie, t-shirt or sweatshirt in real 3D: pick a fabric color, upload your logo or artwork, and drag it anywhere on the garment — front, back, sleeves or hood." />
+    <meta name="description" content="Designite — design a hoodie, t-shirt or sweatshirt in real 3D: pick a fabric color, upload your logo or artwork, and drag it anywhere on the garment — front, back, sleeves or hood." />
+    <meta property="og:title" content="Designite — Design hoodies, t-shirts &amp; sweatshirts in 3D" />
+    <meta property="og:description" content="Design real 3D garments in your browser: pick a color, upload your logo, and place it right on the cloth — front, back, sleeves or hood." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vauth.github.io/Designite/" />
+    <meta property="og:image" content="https://vauth.github.io/Designite/docs/screenshot.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e8eaed" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e0f12" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-    <title>3D Hoodie, T-Shirt &amp; Sweatshirt Customizer</title>
-    <!-- Webfonts load via JS (below) after first paint, so a slow font CDN can
-         never hold up the page itself; system fonts carry the UI until they land. -->
+    <title>Designite — Design hoodies, t-shirts &amp; sweatshirts in 3D</title>
+    <!-- Webfonts load via JS after first paint, so a slow font CDN never holds up the page; system fonts carry the UI until they land. -->
     <link rel="stylesheet" href="assets/css/styles.css">
   </head>
   <body>
@@ -20,12 +25,12 @@
         <canvas id="gl" tabindex="0" aria-label="3D garment preview. Drag to orbit the garment, or focus it and use the arrow keys to orbit and + / - to zoom; drag a print to move it on the cloth."></canvas>
         <div id="errbox" role="alert"></div>
         <div class="loading" id="loading" role="status" aria-live="polite">
-          <div class="box"><div class="spinner" aria-hidden="true"></div><span id="loadingTxt">Loading the hoodie…</span></div>
+          <div class="box"><div class="spinner" aria-hidden="true"></div><span id="loadingTxt">Loading the Pullover Hoodie…</span><div class="loadbar" id="loadBar" role="progressbar" aria-label="Garment download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div class="loadbar-fill" id="loadFill"></div></div><span class="loadpct" id="loadPct" hidden></span></div>
         </div>
         <div class="stage-top">
           <div class="stage-title">
-            <h1>Design it. See it in 3D.</h1>
-            <p>Real 3D garments — pick a color, upload your logo, and place it right on the cloth.</p>
+            <h1>Design<span class="wordmark-accent">ite</span></h1>
+            <p>Design it. See it in 3D. Pick a color, upload your logo, place it right on the cloth.</p>
           </div>
         </div>
         <div class="drag-hint" id="dragHint">Drag a print to move it anywhere · Corners resize · Top handle rotates</div>
@@ -94,6 +99,7 @@
           </button>
           <p class="fineprint">The download saves a transparent-background PNG of your garment from the current camera angle — ready to share or drop into a mockup.</p>
           <p class="fineprint">3D models via Sketchfab: <a href="https://sketchfab.com/3d-models/hoodie-base-5461a24c971c4e7e9c73100948bb3a0f" target="_blank" rel="noopener">Hoodie Base</a> · <a href="https://sketchfab.com/3d-models/t-shirt-c1a3e5eb9b5445f4b7d4be82f1127eba" target="_blank" rel="noopener">T-Shirt</a> (CC BY) · Sweatshirt.</p>
+          <p class="fineprint brand">Made with Designite.</p>
         </section>
       </aside>
     </div>

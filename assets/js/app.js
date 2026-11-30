@@ -65,17 +65,14 @@
     function showError(msg, sticky) {
       var b = $('errbox'); b.style.display = 'block'; b.textContent = msg;
       clearTimeout(errTimer);
-      // Load failures stay up until the user dismisses them (click)
-      // or a garment loads: hiding the only explanation after 7s
-      // left nothing but a card flipping back.
+      // Load failures stay up until dismissed (click) or a garment loads:
+      // hiding the only explanation after 7s left nothing but a card flipping back.
       if (!sticky) errTimer = setTimeout(function () { b.style.display = 'none'; }, 7000);
     }
     $('errbox').addEventListener('click', function () { $('errbox').style.display = 'none'; });
     $('errbox').title = 'Click to dismiss';
     function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-    /* Print names come from user filenames and are injected into
-       HTML in three places (row label, aria-label, editor heading):
-       escape all five markup-significant characters, every time. */
+    // Print names come from user filenames and are injected into HTML: escape all five markup-significant characters, every time.
     function escHtml(s) {
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
@@ -453,16 +450,11 @@
       return out;
     }
 
-    /* ============================================================
-       THREE.JS SCENE
-       The canvas is transparent: the stage's CSS gradient is the
-       backdrop, and the ground is a soft radial pool + shadow
-       catcher that fades out instead of ending at a hard edge.
-    ============================================================ */
+    /* THREE.JS SCENE — the canvas is transparent (the CSS gradient is the
+       backdrop); the ground is a soft radial pool + shadow catcher that fades out. */
     var stage = $('stage'), canvas = $('gl');
-    // WebGL is the one hard requirement: probe for it first, so a
-    // browser without it gets a clear message in place of a spinner
-    // that would otherwise run forever over a dead page.
+    // WebGL is the one hard requirement: probe first, so a browser without it
+    // gets a clear message instead of a spinner running forever over a dead page.
     var webglOK = false;
     try {
       var probeCanvas = document.createElement('canvas');
@@ -479,10 +471,8 @@
       if (spinEl) spinEl.style.display = 'none';
       throw new Error('webgl-unavailable');
     }
-    // Same failure shape, different cause: if the three.js bundle
-    // itself failed to load (a blocked or interrupted download), the
-    // page would otherwise sit on the loading spinner forever with
-    // no explanation. Say so, in the same place.
+    // If the three.js bundle itself failed to load, the page would sit on the
+    // loading spinner forever with no explanation. Say so, in the same place.
     if (!window.THREE || !THREE.WebGLRenderer || !THREE.GLTFLoader || !THREE.OrbitControls || !THREE.RoomEnvironment) {
       $('loadingTxt').textContent = 'The 3D library failed to load, so the preview cannot start. Please check your connection and reload the page.';
       var spinEl2 = document.querySelector('.spinner');
@@ -1076,6 +1066,23 @@
     function setLoading(on, label) {
       $('loadingTxt').textContent = label || 'Loading…';
       $('loading').classList.toggle('hide', !on);
+      setLoadProgress(0, 0);
+    }
+    // Download progress for the 7–14 MB model files: a bare spinner gives
+    // no sign of life on a slow connection.
+    function setLoadProgress(loaded, total) {
+      var bar = $('loadBar'), fill = $('loadFill'), pct = $('loadPct');
+      if (!bar || !fill || !pct) return;
+      if (total > 0) {
+        var p = Math.min(100, Math.round(loaded / total * 100));
+        bar.hidden = false; pct.hidden = false;
+        fill.style.width = p + '%';
+        bar.setAttribute('aria-valuenow', String(p));
+        pct.textContent = p + '% · ' + (loaded / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB';
+      } else {
+        bar.hidden = true; pct.hidden = true;
+        fill.style.width = '0%';
+      }
     }
     function activateGarment(key) {
       active = garmentCache[key];
@@ -1096,29 +1103,29 @@
       markGarmentCards();
       if (garmentCache[key]) { setLoading(false); activateGarment(key); return; }
       setLoading(true, 'Loading the ' + GARMENTS[key].name + '…');
-      // A garment already in flight is never fetched twice: rapid
-      // switching used to start parallel loads of the same 7–14 MB
-      // file, racing each other to fill the cache.
+      // A garment already in flight is never fetched twice: rapid switching
+      // used to start parallel loads of the same 7–14 MB file, racing to fill the cache.
       if (pendingLoads[key]) return;
       pendingLoads[key] = true;
       gltfLoader.load(GARMENTS[key].url, function (gltf) {
         delete pendingLoads[key];
+        // The file is down; the garment still needs processing before it can
+        // appear, so say so instead of leaving the bar parked at 100%.
+        setLoading(true, 'Preparing the ' + GARMENTS[key].name + '…');
         processGarment(key, gltf.scene);
-        // A load that finishes after the user switched away only
-        // fills the cache — it must not hijack the stage, the
-        // picker or the loading overlay of the current garment.
-        // (If the current garment is already on stage, the overlay
-        // belongs to no pending load and must not linger.)
+        // A load that finishes after the user switched away only fills the
+        // cache — it must not hijack the stage, the picker or the overlay.
         if (state.garment !== key) { if (active) setLoading(false); return; }
         setLoading(false);
         activateGarment(key);
-      }, undefined, function (err) {
+      }, function (ev) {
+        if (ev.lengthComputable) setLoadProgress(ev.loaded, ev.total);
+      }, function (err) {
         delete pendingLoads[key];
         if (state.garment !== key) return;
         setLoading(false);
-        // The stage still shows the previous garment: put the
-        // selection back on it, so the cards, the picker and the
-        // decals never claim a garment that is not on stage.
+        // The stage still shows the previous garment: put the selection back on
+        // it, so the cards, picker and decals never claim a garment not on stage.
         if (activeKey && activeKey !== key) {
           state.garment = activeKey;
           markGarmentCards();
@@ -1375,9 +1382,8 @@
     var drag = null;   // {mode, layer, pointerId, grabU, grabV, frameProj, startSize, startRot, startDist, startAng}
     var clickCand = null; // canvas press that hit no print: if it ends as a click, it deselects
     var hintDismissed = false;
-    // The hint is about dragging PRINTS: it shows only while at least
-    // one print exists, hides once the user presses the canvas, and
-    // comes back when a new print is added (addLayer resets the flag).
+    // The hint is about dragging prints: it shows only while at least one print
+    // exists, hides once the user presses the canvas, and returns when a new print is added.
     function updateDragHint() {
       var h = $('dragHint');
       if (h) h.style.opacity = (state.layers.length && !hintDismissed) ? '' : '0';
@@ -1644,10 +1650,8 @@
       if (state.selectedId !== null) { state.selectedId = null; renderLayers(); }
     });
 
-    // Keyboard camera: the canvas is focusable, and arrow keys orbit /
-    // tilt, + / - zoom — the aria-label promises orbit interaction, so
-    // it must not be pointer-only. A preset flight ends, as with a
-    // pointer grab, because the camera has left the preset.
+    // Keyboard camera: the canvas is focusable, arrow keys orbit / tilt, + / - zoom.
+    // A preset flight ends, as with a pointer grab, because the camera has left the preset.
     canvas.setAttribute('tabindex', '0');
     canvas.addEventListener('keydown', function (e) {
       if (!active) return;
@@ -1708,13 +1712,13 @@
     new ResizeObserver(resize).observe(stage);
     resize();
 
-    // Portrait stages need the camera further back or wide garments
-    // (arms out) clip at the sides — but only as far as the garment
-    // on stage actually needs. The old 1.15/aspect rule pushed the
-    // camera far past the fit distance, so on a portrait stage the
-    // garment filled barely a third of the stage.
+    // Portrait stages need the camera further back or wide garments clip at the
+    // sides — but only as far as the garment on stage actually needs.
     function frameDist() {
       var a = stage.clientWidth / Math.max(1, stage.clientHeight);
+      // A short, wide stage (landscape phone) fits the garment by height instead:
+      // at the standard distance it filled barely half the stage.
+      if (stage.clientHeight < 340 && a > 1.3) return 3.9;
       if (a >= 1) return 6.1;
       var w = active ? (active.bounds.maxX - active.bounds.minX) : 3.1;
       // Fit the garment's width with a small margin at this aspect
@@ -1730,9 +1734,8 @@
       var to = new THREE.Vector3(Math.sin(az) * dist, 2.05, Math.cos(az) * dist);
       camAnim = { from: from, to: to, start: performance.now(), dur: 650 };
     }
-    // Start framed exactly like the ¾ view button (38°), at the
-    // aspect-aware distance — the highlighted preset and the actual
-    // camera must agree, or the first click visibly jumps the frame.
+    // Start framed exactly like the ¾ view button (38°), at the aspect-aware
+    // distance — the highlighted preset and the actual camera must agree.
     (function () {
       var d0 = frameDist(), az0 = 38 * Math.PI / 180;
       camera.position.set(Math.sin(az0) * d0, 2.1, Math.cos(az0) * d0);
@@ -1788,10 +1791,9 @@
         var on = c.dataset.garment === state.garment;
         c.classList.toggle('on', on);
         c.setAttribute('aria-pressed', String(on));
-        // A card claims its garment only once it is on stage: while
-        // the 7–14 MB file is still loading, the requested card reads
-        // as loading instead of selected.
-        c.classList.toggle('loading', on && activeKey !== c.dataset.garment);
+        // A card claims its garment only once it is on stage: while the 7–14 MB
+        // file is still loading, the requested card reads as loading instead.
+        c.classList.toggle('busy', on && activeKey !== c.dataset.garment);
       });
     }
     Object.keys(GARMENTS).forEach(function (key) {
@@ -1802,12 +1804,8 @@
       b.setAttribute('aria-pressed', String(key === state.garment));
       b.innerHTML = '<span class="gname">' + cfg.name + '</span><span class="gsub">' + cfg.sub + '</span>';
       b.addEventListener('click', function () {
-        // state.garment is the *requested* garment: it already equals
-        // the key while that garment is still loading, so re-clicking
-        // its card mid-load is a no-op here, not a second load (and
-        // loadGarment dedupes an in-flight request anyway). But when
-        // the garment is NOT the one on stage — its load failed —
-        // the click must go through: it is the only way to retry.
+        // state.garment is the requested garment, so re-clicking its card mid-load
+        // is a no-op; but a failed garment's card must still retry on click.
         if (state.garment === key && activeKey === key) return;
         loadGarment(key);
         markGarmentCards();
@@ -1847,9 +1845,8 @@
       customInput.classList.add('on');
       applyColor();
     });
-    // The custom slot must not read as just another preset: it gets a
-    // "+" badge, and it keeps its own value instead of mirroring the
-    // active preset (which made it a duplicate of whatever was picked).
+    // The custom slot keeps its own value instead of mirroring the active preset
+    // (which made it a duplicate of whatever was picked), and carries a "+" badge.
     var customWrap = document.createElement('span');
     customWrap.className = 'sw-custom';
     customWrap.appendChild(customInput);
@@ -1862,9 +1859,8 @@
     function makeTexture(source) {
       var tex = new THREE.CanvasTexture(source);
       tex.colorSpace = THREE.SRGBColorSpace;
-      // Full anisotropic filtering: on curved cloth the print is
-      // mostly seen at grazing angles, where low anisotropy smears
-      // and pixelates the art even when the texture itself is sharp.
+      // Full anisotropic filtering: on curved cloth the print is mostly seen at
+      // grazing angles, where low anisotropy smears the art.
       tex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
       tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1884,11 +1880,8 @@
       if (partial.nrm) L.nrm = partial.nrm.clone();
       if (!partial.pos && active) {
         placeAt(L, 'front');
-        // A fresh upload must not land exactly on top of the prints
-        // already there: cascade it to a different quadrant of the
-        // chest (cycling), then re-snap onto the cloth. Without this
-        // every upload in a batch stacked on the same chest anchor
-        // and only the top print was visible or grabbable.
+        // A fresh upload must not land exactly on top of the prints already there:
+        // cascade it to a different chest quadrant (cycling), then re-snap onto the cloth.
         var cascade = [[0.14, -0.14], [-0.14, 0.14], [0.14, 0.14], [-0.14, -0.14]][state.layers.length % 4];
         L.pos.x += cascade[0]; L.pos.y += cascade[1];
         resnapLayer(L);
@@ -1986,7 +1979,7 @@
           '<button type="button" class="layer-main" aria-label="Select print ' + escHtml(L.name) + '">' +
             '<span class="thumb"><img alt="" src="' + L.thumb + '"></span>' +
             '<span class="lmeta"><span class="lname">' + escHtml(L.name) + '</span>' +
-            '<span class="lsub">' + L.side + ' side · ' + Math.round(L.size / 3.3) + '% size</span></span>' +
+            '<span class="lsub">' + L.side + ' · ' + Math.round(L.size / 3.3) + '%</span></span>' +
           '</button>' +
           '<span class="licons">' +
             '<button type="button" class="icon-btn" data-act="up" aria-label="Move print ' + escHtml(L.name) + ' up"' + (isFirst ? ' disabled' : '') + '>' +
@@ -2008,9 +2001,8 @@
           // Clicking the selected print's row again deselects it.
           state.selectedId = state.selectedId === L.id ? null : L.id;
           renderLayers();
-          // renderLayers rebuilds the list DOM: hand focus back to
-          // the same row, or a keyboard user loses their place on
-          // every single interaction with the list.
+          // renderLayers rebuilds the list DOM: hand focus back to the same row,
+          // or a keyboard user loses their place on every interaction.
           var m = document.querySelector('[data-lid="' + L.id + '"] .layer-main');
           if (m) m.focus();
         });
@@ -2024,8 +2016,8 @@
         row.querySelector('[data-act="del"]').addEventListener('click', function () {
           var idx = state.layers.indexOf(L);
           removeLayer(L.id); toast('Print removed.');
-          // Focus the row that took this one's place (or the upload
-          // button when the list is now empty) — never the void.
+          // Focus the row that took this one's place (or the upload button when the
+          // list is now empty) — never the void.
           var rows = document.querySelectorAll('#layerList .layer');
           var next = rows.length ? rows[Math.min(idx, rows.length - 1)].querySelector('.layer-main') : $('uploadBtn');
           if (next) next.focus();
@@ -2068,28 +2060,26 @@
       var size = $('ed-size'), x = $('ed-x'), y = $('ed-y'), rot = $('ed-rot'), op = $('ed-op');
       function fmt(v) { return (v > 0 ? '+' : '') + v; }
       function sync() {
-        // Keep the Front/Back label honest live, the same rule the
-        // drag end applies: a slider nudge can carry a print around
-        // the side just as a drag can.
+        // Keep the Front/Back label honest live, the same rule the drag end applies:
+        // a slider nudge can carry a print around the side just as a drag can.
         if (L.nrm.z < -0.35) L.side = 'back';
         else if (L.nrm.z > 0.35) L.side = 'front';
-        // The Flip button shows its state like the Front/Back segment
-        // does: pressed when the print is flipped.
+        // The Flip button shows its state like the Front/Back segment does:
+        // pressed when the print is flipped.
         var flipBtn = $('ed-flip');
         flipBtn.setAttribute('aria-pressed', String(L.flip));
         flipBtn.classList.toggle('on', L.flip);
-        // The list row shows side + size too: update it in place
-        // instead of leaving it stale until the next full render.
+        // The list row shows side + size too: update it in place instead of
+        // leaving it stale until the next full render.
         var rowSub = document.querySelector('[data-lid="' + L.id + '"] .lsub');
-        if (rowSub) rowSub.textContent = L.side + ' side · ' + Math.round(L.size / 3.3) + '% size';
+        if (rowSub) rowSub.textContent = L.side + ' · ' + Math.round(L.size / 3.3) + '%';
         size.value = L.size;
         x.value = Math.round(L.pos.x * 100);
         y.value = Math.round((L.pos.y - chestY) * 100);
         rot.value = L.rot; op.value = Math.round(L.opacity * 100);
         $('ed-size-o').textContent = Math.round(L.size / 3.3) + '%';
-        // Left/right and up/down read as a percentage of the garment's
-        // half-extent in that axis (0% centred, ±100% at the edge),
-        // so they mean something like the Size % does.
+        // Left/right and up/down read as a percentage of the garment's half-extent
+        // in that axis (0% centred, ±100% at the edge), like the Size % does.
         var xDen = Math.max(Math.abs(xMin), Math.abs(xMax)) || 1;
         var yDen = Math.max(Math.abs(yMin), Math.abs(yMax)) || 1;
         $('ed-x-o').textContent = fmt(Math.round(Math.round(L.pos.x * 100) / xDen * 100)) + '%';
@@ -2121,17 +2111,16 @@
       });
       $('ed-flip').addEventListener('click', function () { L.flip = !L.flip; sync(); scheduleDecalFor(L); });
       $('ed-dup').addEventListener('click', function () {
-        // Own texture + material: sharing either would break the original
-        // when one of the two prints is removed.
+        // Own texture + material: sharing either would break the original when
+        // one of the two prints is removed.
         var copy = addLayer({
           source: L.source, thumb: L.thumb, aspect: L.aspect, name: L.name + ' copy',
           side: L.side, pos: L.pos.clone().add(new THREE.Vector3(0.14, -0.14, 0)), nrm: L.nrm.clone(),
           size: L.size, rot: L.rot, opacity: L.opacity, flip: L.flip, visible: L.visible
         });
         resnapLayer(copy); scheduleDecals();
-        // addLayer rendered the editor before the re-snap moved the
-        // copy onto the cloth: render again so the sliders and the
-        // list row show where the copy actually landed.
+        // addLayer rendered the editor before the re-snap moved the copy onto the
+        // cloth: render again so the sliders and list show where it actually landed.
         renderLayers();
       });
       $('ed-center').addEventListener('click', function () {
@@ -2163,22 +2152,16 @@
     // browser to the image (which would throw the design away).
     window.addEventListener('dragover', function (e) { e.preventDefault(); });
     window.addEventListener('drop', function (e) { e.preventDefault(); });
-    /* Every image the user picked becomes a print — earlier, all but
-       the first file of a multi-select or multi-drop were silently
-       discarded. Files are read one at a time, in the order given,
-       so the print list matches the pick order. */
+    // Every image the user picked becomes a print, read one at a time in the order
+    // given, so the print list matches the pick order.
     function handleFiles(fileList) {
       var files = Array.prototype.slice.call(fileList || []);
-      // The drop filter must match the file picker's accept list
-      // exactly: it used to accept ANY image/* type, so an SVG or
-      // HEIC dropped here took a different path than the same file
-      // picked through the button — and failed later, or silently.
+      // The drop filter must match the file picker's accept list exactly: it used to
+      // accept ANY image/* type, so an SVG or HEIC took a different path and failed later.
       var images = files.filter(function (f) {
         if (/^image\/(png|jpeg|webp|gif)$/.test(f.type || '')) return true;
-        // Some browsers and shares hand over an empty or generic MIME
-        // type for a perfectly good image: fall back to the extension
-        // and let the read itself fail gracefully if the bytes are not
-        // an image at all.
+        // Some browsers hand over an empty or generic MIME type for a good image:
+        // fall back to the extension and let the read fail gracefully if it isn't one.
         return /\.(png|jpe?g|webp|gif)$/i.test(f.name || '');
       });
       if (!images.length) {
@@ -2270,10 +2253,8 @@
     }
 
     /* --- stage controls --- */
-    // One place owns the view highlight, so it can never claim a
-    // view the camera has left: preset clicks set it, the editor's
-    // Front/Back buttons set it, and grabbing the camera to orbit
-    // by hand clears it.
+    // One place owns the view highlight, so it can never claim a view the camera
+    // has left: preset clicks set it, the editor's Front/Back buttons set it, and grabbing the camera to orbit clears it.
     function setActiveView(name) {
       document.querySelectorAll('[data-view]').forEach(function (x) {
         var on = x.dataset.view === name;
@@ -2289,11 +2270,8 @@
       });
     });
     controls.addEventListener('start', function () {
-      // Grabbing the camera always wins: a preset flight still in
-      // progress must stop steering the camera (it kept lerping
-      // against the user's orbit for the rest of its 650 ms), and
-      // the view highlight clears because the camera has left the
-      // preset either way.
+      // Grabbing the camera always wins: a preset flight still in progress must stop
+      // steering the camera, and the view highlight clears either way.
       camAnim = null;
       setActiveView(null);
     });
@@ -2305,9 +2283,8 @@
     function makeSnapshotBg() {
       var c = document.createElement('canvas'); c.width = c.height = 1200;
       var g = c.getContext('2d');
-      // The stage backdrop is a radial gradient (130% 100% at 50% 22%),
-      // not a linear one: reproduce it, so the export matches what the
-      // user sees instead of a flat grey wash.
+      // The stage backdrop is a radial gradient (130% 100% at 50% 22%), not a linear
+      // one: reproduce it, so the export matches what the user sees.
       var grad = g.createRadialGradient(600, 264, 0, 600, 264, 1560);
       grad.addColorStop(0, snapshotStops[0]); grad.addColorStop(0.58, snapshotStops[1]); grad.addColorStop(1, snapshotStops[2]);
       g.fillStyle = grad; g.fillRect(0, 0, 1200, 1200);
@@ -2317,17 +2294,13 @@
     }
     var snapshotBusy = false;
     function snapshot(transparent) {
-      // No garment on stage yet (still loading, or its load failed):
-      // never hand the user a blank PNG with a success message. The
-      // same goes while a different garment is still loading — the
-      // stage shows the old one, and the file would be named for
-      // the new one.
+      // No garment on stage yet (still loading, or its load failed): never hand the
+      // user a blank PNG with a success message — same while another garment loads.
       if (!active || state.garment !== activeKey) { toast('The garment is still loading — try again in a moment.'); return; }
       if (snapshotBusy) return;
       snapshotBusy = true;
-      // The export renders a 1200×1200 frame and encodes a PNG on the
-      // main thread: disable both export buttons and say so first,
-      // then let the browser paint that state before the heavy work.
+      // The export renders a 1200×1200 frame and encodes a PNG on the main thread:
+      // disable both export buttons and say so first, then let the browser paint.
       var btns = [$('shotBtn'), $('downloadBtn')];
       btns.forEach(function (b) { b.disabled = true; });
       toast('Saving your design…');
@@ -2340,18 +2313,14 @@
     }
     function snapshotNow(transparent) {
       var w = stage.clientWidth, h = stage.clientHeight;
-      // The export is always exactly 1200×1200: the renderer's pixel
-      // ratio is a display property, and letting it leak in made the
-      // same design download at 2400² on one device and 1200² on
-      // another.
+      // The export is always exactly 1200×1200: the renderer's pixel ratio is a display
+      // property, and letting it leak in made the same design download at different sizes.
       var prevPR = renderer.getPixelRatio();
       renderer.setPixelRatio(1);
       renderer.setSize(1200, 1200, false);
       camera.aspect = 1; camera.updateProjectionMatrix();
-      // Frame the export like the preset views (standard distance,
-      // current azimuth): a square render at the user's arbitrary
-      // zoom or a portrait stage's pushed-back distance framed the
-      // garment differently from the preview.
+      // Frame the export like the preset views (standard distance, current azimuth):
+      // a square render at the user's arbitrary zoom framed it differently from the preview.
       var prevCamPos = camera.position.clone();
       var dir = camera.position.clone().sub(controls.target).normalize();
       camera.position.copy(controls.target).addScaledVector(dir, 6.1);
@@ -2373,7 +2342,7 @@
       renderer.render(scene, camera);
       var a = document.createElement('a');
       a.href = url;
-      a.download = 'my-' + state.garment + '-design.png';
+      a.download = 'designite-' + state.garment + '-design.png';
       document.body.appendChild(a); a.click(); a.remove();
       toast('Design saved as a PNG' + (transparent ? ' with a transparent background.' : '.'));
     }

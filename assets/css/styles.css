@@ -26,10 +26,8 @@
       .layout{
         display:grid; grid-template-columns:minmax(0,1fr) 400px; height:100vh; height:100dvh;
       }
-      /* ---------- Stage ----------
-         Neutral mid-tone studio backdrop: dark enough that a white garment
-         still reads against it, light enough that a black one does — and the
-         headline ink always has real contrast against the top of the gradient. */
+      /* Neutral mid-tone studio backdrop: dark enough for a white garment to read,
+         light enough for a black one — and the headline ink keeps contrast at the top. */
       .stage{
         position:relative; min-width:0; overflow:hidden;
         background:radial-gradient(130% 100% at 50% 22%, var(--stage-top) 0%, var(--stage-mid) 58%, var(--stage-bot) 100%);
@@ -40,6 +38,7 @@
         padding:16px 18px; pointer-events:none;
       }
       .stage-title h1{ font-size:clamp(20px,2.6vw,30px); font-weight:800; letter-spacing:-.02em; line-height:1.05; }
+      .wordmark-accent{ color:var(--accent); }
       .stage-title p{ margin:5px 0 0; color:var(--ink); opacity:.72; font-size:13.5px; font-weight:600; max-width:340px; }
       .stage-bottom{
         position:absolute; left:0; right:0; bottom:0; z-index:5;
@@ -66,13 +65,13 @@
         padding:5px 12px; border-radius:999px; pointer-events:none; white-space:nowrap;
         transition:opacity .6s ease;
       }
-      .loading{
+      #loading{
         position:absolute; inset:0; z-index:8; display:grid; place-items:center;
         background:color-mix(in srgb, var(--stage-mid) 45%, transparent);
         transition:opacity .35s ease;
       }
-      .loading.hide{ opacity:0; pointer-events:none; }
-      .loading .box{
+      #loading.hide{ opacity:0; pointer-events:none; }
+      #loading .box{
         display:flex; flex-direction:column; align-items:center; gap:12px;
         background:var(--panel); border:1px solid var(--line); border-radius:16px;
         box-shadow:var(--shadow); padding:20px 26px; font-weight:700; font-size:13.5px;
@@ -83,6 +82,9 @@
         animation:spin 0.8s linear infinite;
       }
       @keyframes spin{ to{ transform:rotate(360deg); } }
+      .loadbar{ width:210px; max-width:64vw; height:6px; border-radius:999px; background:var(--line); overflow:hidden; }
+      .loadbar-fill{ display:block; height:100%; width:0%; background:var(--accent); border-radius:inherit; transition:width .15s linear; }
+      .loadpct{ font-size:12px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; }
       #errbox{
         position:absolute; z-index:20; left:12px; right:12px; top:76px; display:none;
         background:#b3261e; color:#fff; border-radius:12px; padding:12px 14px; font-size:13px; font-weight:600;
@@ -108,26 +110,25 @@
       .gcard .gsub{ font-size:12px; color:var(--muted); font-weight:700; }
       .gcard.on{ border-color:var(--accent); background:var(--accent-soft); }
       .gcard.on .gsub{ color:var(--accent); }
-      .gcard.loading{ opacity:.6; }
-      .swatches{ display:flex; flex-wrap:wrap; gap:9px; }
+      .gcard.busy{ opacity:.6; }
+      .swatches{ display:flex; flex-wrap:wrap; gap:8px; }
       .sw{
-        width:42px; height:42px; min-height:42px; border-radius:50%; border:2px solid var(--line);
+        width:38px; height:38px; min-height:38px; border-radius:50%; border:2px solid var(--line);
         padding:0; position:relative; flex:none;
       }
       .sw.on{ border-color:var(--accent); box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
       input.sw-color{
-        -webkit-appearance:none; appearance:none; width:42px; height:42px; min-height:42px; flex:none;
+        -webkit-appearance:none; appearance:none; width:38px; height:38px; min-height:38px; flex:none;
         border-radius:50%; border:2px solid var(--line); padding:0; background:none; cursor:pointer;
       }
       input.sw-color::-webkit-color-swatch-wrapper{ padding:3px; }
       input.sw-color::-webkit-color-swatch{ border:none; border-radius:50%; }
       input.sw-color::-moz-color-swatch{ border:none; border-radius:50%; }
       input.sw-color.on{ border-color:var(--accent); box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
-      /* The custom-color slot must not read as just another preset:
-         it keeps its own value (never mirroring the active preset)
-         and carries a "+" badge. */
-      .sw-custom{ position:relative; width:42px; height:42px; flex:none; }
-      .sw-custom input.sw-color{ width:42px; height:42px; }
+      /* The custom-color slot keeps its own value (never mirroring the active preset)
+         and carries a "+" badge, so it doesn't read as just another preset. */
+      .sw-custom{ position:relative; width:38px; height:38px; flex:none; }
+      .sw-custom input.sw-color{ width:38px; height:38px; }
       .sw-plus{
         position:absolute; right:-3px; bottom:-3px; width:18px; height:18px; border-radius:50%;
         background:var(--ink); color:var(--bg); font-size:13px; font-weight:800; line-height:1;
@@ -174,7 +175,7 @@
       .layer .thumb img{ max-width:100%; max-height:100%; }
       .layer .lmeta{ flex:1; min-width:0; }
       .layer .lname{ display:block; font-weight:800; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .layer .lsub{ font-size:12px; color:var(--muted); font-weight:700; text-transform:capitalize; }
+      .layer .lsub{ font-size:12px; color:var(--muted); font-weight:700; text-transform:capitalize; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .layer .licons{ display:flex; gap:4px; flex:none; }
       .icon-btn{
         width:40px; height:40px; min-height:40px; border-radius:9px; border:1px solid var(--line);
@@ -190,7 +191,7 @@
       .ctl:last-child{ margin-bottom:0; }
       .ctl .ctl-head{ display:flex; justify-content:space-between; font-size:12.5px; font-weight:800; margin-bottom:5px; }
       .ctl .ctl-head output{ color:var(--accent); font-variant-numeric:tabular-nums; }
-      input[type="range"]{ width:100%; accent-color:var(--accent); min-height:1.6rem; padding:0; }
+      input[type="range"]{ width:100%; accent-color:var(--accent); min-height:2rem; padding:0; }
       .seg{ display:flex; border:1.5px solid var(--line); border-radius:11px; overflow:hidden; }
       .seg button{ flex:1; border:0; background:var(--panel); color:var(--muted); font-weight:800; font-size:13px; padding:7px 0; min-height:2.4rem; }
       .seg button.on{ background:var(--ink); color:var(--bg); }
@@ -198,6 +199,7 @@
       .editor-actions .btn{ flex:1 1 38%; white-space:nowrap; }
       .fineprint{ font-size:12px; color:var(--muted); font-weight:600; line-height:1.55; margin-top:12px; }
       .fineprint a{ color:var(--accent); font-weight:700; }
+      .fineprint.brand{ color:var(--ink); font-weight:800; }
       .toast{
         position:fixed; left:50%; bottom:128px; transform:translate(-50%,20px); z-index:50;
         background:var(--ink); color:var(--bg); font-weight:700; font-size:13.5px;
@@ -207,21 +209,24 @@
       .toast.show{ opacity:1; transform:translate(-50%,0); }
       :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
       @media (max-width:900px){
-        /* Block flow (not grid) so the sticky stage has room to travel:
-           the garment stays on screen while the options scroll under it. */
+        /* Block flow so the sticky stage has room to travel: the garment stays
+           on screen while the options scroll under it. */
         .layout{ display:block; height:auto; min-height:100vh; min-height:100dvh; }
         .stage{ height:56vh; height:56dvh; position:sticky; top:0; z-index:10; box-shadow:0 10px 28px rgba(10,12,16,.25); }
         .panel{ border-left:0; border-top:1px solid var(--line); overflow:visible; }
         .stage-title p{ display:none; }
-        /* The toolbar wraps to two rows at these widths, so the hint
-           would sit on top of it; touch users don't need it anyway. */
+        /* The toolbar wraps to two rows at these widths, so the hint would sit
+           on top of it; touch users don't need it anyway. */
         .drag-hint{ display:none; }
+        /* The toolbar lives at the top on phones (sticky stage), so the toast
+           belongs at the bottom edge like a standard snackbar — not 128px up,
+           where it floated over the panel content. */
+        .toast{ bottom:calc(14px + env(safe-area-inset-bottom)); max-width:calc(100vw - 32px); font-size:13px; }
       }
       @media (min-width:901px) and (max-width:1100px){
-        /* Desktop layout, but the stage is only ~500-700px wide here:
-           the view bar and the tool buttons wrap to two rows, and the
-           drag hint (positioned for a one-row bar) lands on top of
-           them. Hide it in this band too. */
+        /* Desktop layout, but the stage is only ~500-700px wide here: the view bar
+           and tool buttons wrap to two rows, and the drag hint (positioned for a
+           one-row bar) lands on top of them. Hide it in this band too. */
         .drag-hint{ display:none; }
       }
       @media (max-width:640px){
@@ -229,6 +234,25 @@
         .viewbar{ justify-content:space-between; }
         .viewbar button{ padding:6px 10px; }
         .stage-actions{ justify-content:flex-start; }
+      }
+      @media (max-width:480px){
+        /* Four icon buttons per layer row leave little room for the name at this
+           width, so shrink them — the name and sub get the space instead. */
+        .icon-btn{ width:36px; height:36px; min-height:36px; }
+        .layer .licons{ gap:3px; }
+      }
+      @media (max-width:340px){
+        .sw, input.sw-color, .sw-custom{ width:32px; height:32px; min-height:32px; }
+        .sw-custom input.sw-color{ width:32px; height:32px; }
+      }
+      @media (max-height:520px){
+        /* Short viewports (landscape phones, short windows): compact the stage
+           chrome so the garment, not the title and toolbar, owns the stage. */
+        .stage-top{ padding:10px 14px; }
+        .stage-title h1{ font-size:19px; }
+        .stage-bottom{ padding:8px 14px calc(8px + env(safe-area-inset-bottom)); gap:8px; }
+        .viewbar button, .tool-btn{ min-height:2.25rem; }
+        .drag-hint{ display:none; }
       }
       @media (prefers-reduced-motion: reduce){
         *{ transition:none !important; animation:none !important; }

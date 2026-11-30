@@ -1,12 +1,29 @@
-# 3D Hoodie, T-Shirt &amp; Sweatshirt Customizer
+# Designite
 
-A web app for customizing real 3D garments: switch between a hoodie, a
-t-shirt and a sweatshirt, change the fabric colour, and upload a
+[![Live demo](https://img.shields.io/badge/demo-vauth.github.io%2FDesignite-orange?style=flat-square)](https://vauth.github.io/Designite/)
+[![three.js](https://img.shields.io/badge/three.js-bundled-blue?style=flat-square)](https://threejs.org/)
+[![No build](https://img.shields.io/badge/build-none-green?style=flat-square)](#run-it-locally)
+[![WebGL](https://img.shields.io/badge/WebGL-required-lightgrey?style=flat-square)](#browser-requirements)
+
+**Design it. See it in 3D.**
+
+Designite is a web app for customizing real 3D garments. Switch between a
+hoodie, a t-shirt and a sweatshirt, change the fabric colour, and upload a
 transparent logo or image onto the garment — then move it, resize it and
-rotate it by hand, right on the cloth. The garments are real 3D model
-files (GLB), rendered with three.js; the print is projected onto the
-fabric itself, so it wraps around every curve and fold instead of sitting
-on top like a flat sticker.
+rotate it by hand, right on the cloth. The garments are real 3D model files
+(GLB), rendered with three.js; the print is projected onto the fabric itself,
+so it wraps around every curve and fold instead of sitting on top like a
+flat sticker.
+
+![Designite — hoodie with a logo print](docs/screenshot.png)
+
+## Live demo
+
+**https://vauth.github.io/Designite/**
+
+> The demo link goes live once GitHub Pages is enabled for this repository
+> (Settings → Pages → Deploy from a branch → `main`, root). Until then, run
+> it locally as below.
 
 ## Features
 
@@ -40,6 +57,10 @@ on top like a flat sticker.
 - **Works offline except for fonts** — three.js is bundled locally; the
   only network dependency is Google Fonts (Sora / Manrope), which fall
   back to system fonts when unavailable.
+- **Responsive** — laptop, tablet and phone layouts, portrait and
+  landscape; touch drag, resize and rotate work on phones too. While a
+  garment file downloads, the loading overlay shows a real progress
+  bar with the downloaded size.
 
 ## Run it locally
 
@@ -73,6 +94,8 @@ and the page works under a project subpath such as
 ├── index.html                  # Page markup only — no inline CSS/JS
 ├── README.md
 ├── .gitignore
+├── docs/
+│   └── screenshot.png          # Screenshot used by this README
 └── assets/
     ├── css/
     │   └── styles.css          # All page styles
@@ -179,6 +202,13 @@ vertices are lifted 0.0045 along their normals so the art never
 z-fights the fabric, prints are matte (environment intensity 0.35) and
 receive the garment's shadows, so they read as ink in the cloth rather
 than stickers.
+
+## Tech stack
+
+- [three.js](https://threejs.org/) (bundled locally, pinned — no CDN)
+- Plain HTML / CSS / JavaScript — no framework, no build step
+- WebGL for the 3D preview; Google Fonts (Sora / Manrope) with system
+  font fallbacks
 
 ## Browser requirements
 
