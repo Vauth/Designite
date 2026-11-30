@@ -31,9 +31,9 @@
        nothing bleeding through or tearing.
     ============================================================ */
     var GARMENTS = {
-      hoodie: { name: 'Pullover Hoodie', sub: 'Real 3D model', url: 'assets/models/hoodie_0_ukm7.glb', strip: [] },
-      tee:    { name: 'Classic T-Shirt', sub: 'Real 3D model', url: 'assets/models/t_shirt.glb', strip: ['Sketchfab_model', 'GLTF_SceneRootNode'] },
-      sweatshirt: { name: 'Sweatshirt', sub: 'Real 3D model', url: 'assets/models/sweatshirts.glb', strip: [] }
+      hoodie: { name: 'Pullover Hoodie', sub: 'Hooded pullover', url: 'assets/models/hoodie_0_ukm7.glb', strip: [] },
+      tee:    { name: 'Classic T-Shirt', sub: 'Short-sleeve crew', url: 'assets/models/t_shirt.glb', strip: ['Sketchfab_model', 'GLTF_SceneRootNode'] },
+      sweatshirt: { name: 'Sweatshirt', sub: 'Crew-neck fleece', url: 'assets/models/sweatshirts.glb', strip: [] }
     };
     var COLORS = [
       { name: 'Jet Black',    hex: '#17181c' }, { name: 'Pure White',  hex: '#f4f4f2' },
@@ -57,14 +57,21 @@
     var toastTimer = null;
     function toast(msg) {
       var t = $('toast'); t.textContent = msg; t.classList.add('show');
-      clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+      clearTimeout(toastTimer);
+      // Long messages need longer on screen than short ones.
+      toastTimer = setTimeout(function () { t.classList.remove('show'); }, Math.max(2600, Math.min(5200, 1600 + msg.length * 40)));
     }
     var errTimer = null;
-    function showError(msg) {
+    function showError(msg, sticky) {
       var b = $('errbox'); b.style.display = 'block'; b.textContent = msg;
       clearTimeout(errTimer);
-      errTimer = setTimeout(function () { b.style.display = 'none'; }, 7000);
+      // Load failures stay up until the user dismisses them (click)
+      // or a garment loads: hiding the only explanation after 7s
+      // left nothing but a card flipping back.
+      if (!sticky) errTimer = setTimeout(function () { b.style.display = 'none'; }, 7000);
     }
+    $('errbox').addEventListener('click', function () { $('errbox').style.display = 'none'; });
+    $('errbox').title = 'Click to dismiss';
     function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
     /* Print names come from user filenames and are injected into
        HTML in three places (row label, aria-label, editor heading):
@@ -139,6 +146,96 @@
       }); }); });
       var cand = regionGather(region, bx0 - 0.04, by0 - 0.04, bz0 - 0.04, bx1 + 0.04, by1 + 0.04, bz1 + 0.04);
       var soupPos = region.pos, soupNor = region.nor;
+      // SHEET FLOOD-FILL: the anchor's own sheet, traced over the
+      // soup's adjacency. The heightfield guard below can only tell
+      // "behind the front sheet at this XY" — it cannot tell the
+      // print's own cloth (a fold, or the torso's side where a sleeve
+      // overhangs it) from a genuinely different sheet (the inner
+      // wall, the opposite panel). The flood-fill can, with two
+      // guards: it walks only across edges where the surface turns
+      // gently, only onto triangles facing the anchor's hemisphere
+      // (so it stops at the side seam instead of walking around it
+      // onto the opposite panel), and only onto the OUTER wall
+      // (a triangle whose normal points away from the garment's
+      // centre — so it cannot cross a fold or hem edge onto the
+      // inner wall, whose normals point back toward the centre).
+      // Triangles it reaches skip the guard (they still face the
+      // facing test and the box).
+      var sheet = null;
+      if (region.adj) {
+        var ax = pe[12], ay = pe[13], az = pe[14]; // projector origin = anchor
+        var anx = pe[8], any = pe[9], anz = pe[10]; // projector z = anchor normal
+        var candMark = new Uint8Array(region.triCount);
+        for (var ci0 = 0; ci0 < cand.length; ci0++) candMark[cand[ci0]] = 1;
+        // Seed: the candidate nearest the anchor whose normal faces
+        // the projector (the outer wall under the anchor).
+        var seed = -1, seedD = Infinity;
+        for (var ci1 = 0; ci1 < cand.length; ci1++) {
+          var t0 = cand[ci1], o0 = t0 * 9;
+          var cnx = (soupNor[o0] + soupNor[o0 + 3] + soupNor[o0 + 6]) / 3;
+          var cny = (soupNor[o0 + 1] + soupNor[o0 + 4] + soupNor[o0 + 7]) / 3;
+          var cnz = (soupNor[o0 + 2] + soupNor[o0 + 5] + soupNor[o0 + 8]) / 3;
+          if (cnx * anx + cny * any + cnz * anz < 0.5) continue;
+          var dcx = (soupPos[o0] + soupPos[o0 + 3] + soupPos[o0 + 6]) / 3 - ax;
+          var dcy = (soupPos[o0 + 1] + soupPos[o0 + 4] + soupPos[o0 + 7]) / 3 - ay;
+          var dcz = (soupPos[o0 + 2] + soupPos[o0 + 5] + soupPos[o0 + 8]) / 3 - az;
+          // The seed must be outer wall, not the inner wall showing
+          // through a gap: its normal must point away from the
+          // garment's centre (see the outward test below).
+          var ocx = (soupPos[o0] + soupPos[o0 + 3] + soupPos[o0 + 6]) / 3 - region.center[0];
+          var ocy = (soupPos[o0 + 1] + soupPos[o0 + 4] + soupPos[o0 + 7]) / 3 - region.center[1];
+          var ocz = (soupPos[o0 + 2] + soupPos[o0 + 5] + soupPos[o0 + 8]) / 3 - region.center[2];
+          if (cnx * ocx + cny * ocy + cnz * ocz <= 0) continue;
+          var dd = dcx * dcx + dcy * dcy + dcz * dcz;
+          if (dd < seedD) { seedD = dd; seed = t0; }
+        }
+        if (seed >= 0) {
+          sheet = new Uint8Array(region.triCount);
+          var stack = [seed];
+          sheet[seed] = 1;
+          while (stack.length) {
+            var cur = stack.pop();
+            var oc = cur * 9;
+            var nx0 = (soupNor[oc] + soupNor[oc + 3] + soupNor[oc + 6]) / 3;
+            var ny0 = (soupNor[oc + 1] + soupNor[oc + 4] + soupNor[oc + 7]) / 3;
+            var nz0 = (soupNor[oc + 2] + soupNor[oc + 5] + soupNor[oc + 8]) / 3;
+            for (var ni = region.adjOff[cur]; ni < region.adjOff[cur + 1]; ni++) {
+              var nb = region.adj[ni];
+              if (!candMark[nb] || sheet[nb]) continue;
+              var on = nb * 9;
+              var nx1 = (soupNor[on] + soupNor[on + 3] + soupNor[on + 6]) / 3;
+              var ny1 = (soupNor[on + 1] + soupNor[on + 4] + soupNor[on + 7]) / 3;
+              var nz1 = (soupNor[on + 2] + soupNor[on + 5] + soupNor[on + 8]) / 3;
+              // Gentle turn only: a crease (seam, hem fold, the edge
+              // of a pocket) stops the sheet here.
+              if (nx0 * nx1 + ny0 * ny1 + nz0 * nz1 < 0.5) continue;
+              // And the sheet never turns onto a surface facing away
+              // from the anchor: the garment is a closed tube, so the
+              // flood-fill would otherwise walk around the side seam
+              // and onto the opposite panel (its outer wall, and its
+              // inner wall through the seam) and whitelist it. The
+              // anchor's own cloth — front panel, side, folds — all
+              // face the anchor's hemisphere; the opposite panel does
+              // not. Anything beyond this limit still faces the guard,
+              // so a side print still wraps onto the front and back
+              // through the guard where it is the front sheet there.
+              if (nx1 * anx + ny1 * any + nz1 * anz <= 0) continue;
+              // And it never leaves the OUTER wall: the fill can walk
+              // around a fold or hem edge onto the inner wall, whose
+              // normals face the anchor (so the test above does not
+              // stop it). A triangle is on the outer wall when its
+              // normal points away from the garment's centre; the
+              // inner wall's normal points back toward it.
+              var ncx = (soupPos[on] + soupPos[on + 3] + soupPos[on + 6]) / 3 - region.center[0];
+              var ncy = (soupPos[on + 1] + soupPos[on + 4] + soupPos[on + 7]) / 3 - region.center[1];
+              var ncz = (soupPos[on + 2] + soupPos[on + 5] + soupPos[on + 8]) / 3 - region.center[2];
+              if (nx1 * ncx + ny1 * ncy + nz1 * ncz <= 0) continue;
+              sheet[nb] = 1;
+              stack.push(nb);
+            }
+          }
+        }
+      }
       // Projector-space vertex + normal, filled by flat matrix math (no
       // per-vertex object allocation — this loop runs on every drag frame).
       var lx = [0, 0, 0], ly = [0, 0, 0], lz = [0, 0, 0];
@@ -217,7 +314,7 @@
          holes by ~74% (weighted coverage 98.3% -> 99.5%) while the
          opposite panel stays unreachable behind the depth budget.
          Front means front, back means back. */
-      var GRID = 56;
+      var GRID = 96;
       var frontZ = new Float32Array(GRID * GRID).fill(-Infinity);
       for (var pi = 0; pi < cand.length; pi++) {
         if (!prepTri(cand[pi] * 9) || outsideBox()) continue;
@@ -255,10 +352,16 @@
         var o = cand[ci] * 9, k;
         if (!prepTri(o)) continue;
         // Facing test: a triangle belongs to this print unless ALL of
-        // its normals face away — folds and curved edges keep their
-        // share of the art (no torn rims), while the opposite panel's
-        // outer wall (every normal pointing away) is excluded here.
-        if (nz[0] < -0.15 && nz[1] < -0.15 && nz[2] < -0.15) continue;
+        // its normals face well away — folds and curved edges keep
+        // their share of the art (no torn rims), while the opposite
+        // panel's outer wall (every normal pointing away) is excluded
+        // here. The threshold is -0.35 (about 110° from the
+        // projector): at -0.15, triangles on a surface wrapping
+        // around a shoulder or side were dropped even though they
+        // are the print's own cloth, leaving holes at the wrap edge.
+        // The sheet guard below is what actually keeps the far side
+        // out, so the facing test can afford to be generous.
+        if (nz[0] < -0.35 && nz[1] < -0.35 && nz[2] < -0.35) continue;
         // Sheet guard, pass 2: the front sheet's height at this
         // triangle's own XY, from the heightfield. A triangle lying
         // well behind it sits on a different sheet — the opposite
@@ -280,7 +383,12 @@
             }
           }
         }
-        if (ccz < fz - 0.065) continue;
+        // Triangles the sheet flood-fill reached are the anchor's own
+        // cloth: they skip the guard (a fold, or a sleeve overhanging
+        // them, must not cost them the print). Everything else still
+        // faces the guard, so the inner wall and the opposite panel
+        // stay out.
+        if (!(sheet && sheet[cand[ci]]) && ccz < fz - 0.065) continue;
         // fast reject: whole triangle outside any box face
         if (outsideBox()) continue;
         // Fast path: the garment's triangles are tiny, so most are
@@ -610,6 +718,7 @@
     function buildBuckets(soup) {
       var buckets = {};
       var pos = soup.pos, triCount = (pos.length / 9) | 0;
+      var bmnx = Infinity, bmny = Infinity, bmnz = Infinity, bmxx = -Infinity, bmxy = -Infinity, bmxz = -Infinity;
       for (var t = 0; t < triCount; t++) {
         var o = t * 9;
         var mnx = Math.min(pos[o], pos[o + 3], pos[o + 6]);
@@ -618,6 +727,9 @@
         var mxy = Math.max(pos[o + 1], pos[o + 4], pos[o + 7]);
         var mnz = Math.min(pos[o + 2], pos[o + 5], pos[o + 8]);
         var mxz = Math.max(pos[o + 2], pos[o + 5], pos[o + 8]);
+        if (mnx < bmnx) bmnx = mnx; if (mxx > bmxx) bmxx = mxx;
+        if (mny < bmny) bmny = mny; if (mxy > bmxy) bmxy = mxy;
+        if (mnz < bmnz) bmnz = mnz; if (mxz > bmxz) bmxz = mxz;
         for (var ix = Math.floor(mnx / BUCKET); ix <= Math.floor(mxx / BUCKET); ix++) {
           for (var iy = Math.floor(mny / BUCKET); iy <= Math.floor(mxy / BUCKET); iy++) {
             for (var iz = Math.floor(mnz / BUCKET); iz <= Math.floor(mxz / BUCKET); iz++) {
@@ -627,7 +739,44 @@
           }
         }
       }
-      return { pos: soup.pos, nor: soup.nor, buckets: buckets, stamp: new Int32Array(triCount), triCount: triCount };
+      // Triangle adjacency over the soup, for the sheet flood-fill in
+      // buildDecalGeometry: two triangles are neighbours when they
+      // share an edge (two vertices). The soup's vertices are exact
+      // copies of the indexed geometry's shared vertices, so equal
+      // positions mean the same vertex. Built once per garment.
+      var vmap = new Map();
+      for (var v = 0; v < triCount * 3; v++) {
+        var vk = Math.round(pos[v * 3] * 1e5) + ',' + Math.round(pos[v * 3 + 1] * 1e5) + ',' + Math.round(pos[v * 3 + 2] * 1e5);
+        var varr = vmap.get(vk);
+        if (!varr) { varr = []; vmap.set(vk, varr); }
+        varr.push((v / 3) | 0);
+      }
+      var pairCount = new Map();
+      vmap.forEach(function (arr) {
+        for (var i = 0; i < arr.length; i++) {
+          for (var j = i + 1; j < arr.length; j++) {
+            if (arr[i] === arr[j]) continue;
+            var a = arr[i] < arr[j] ? arr[i] : arr[j], b = arr[i] < arr[j] ? arr[j] : arr[i];
+            var pk = a * triCount + b;
+            pairCount.set(pk, (pairCount.get(pk) || 0) + 1);
+          }
+        }
+      });
+      var adjTmp = [];
+      for (var t2 = 0; t2 < triCount; t2++) adjTmp.push([]);
+      pairCount.forEach(function (cnt, pk) {
+        if (cnt < 2) return;
+        var a2 = Math.floor(pk / triCount), b2 = pk - a2 * triCount;
+        adjTmp[a2].push(b2); adjTmp[b2].push(a2);
+      });
+      var adjOff = new Int32Array(triCount + 1), adjTotal = 0;
+      for (var t3 = 0; t3 < triCount; t3++) { adjOff[t3] = adjTotal; adjTotal += adjTmp[t3].length; }
+      adjOff[triCount] = adjTotal;
+      var adjData = new Int32Array(adjTotal);
+      for (var t4 = 0; t4 < triCount; t4++) {
+        for (var n = 0; n < adjTmp[t4].length; n++) adjData[adjOff[t4] + n] = adjTmp[t4][n];
+      }
+      return { pos: soup.pos, nor: soup.nor, buckets: buckets, stamp: new Int32Array(triCount), triCount: triCount, adj: adjData, adjOff: adjOff, center: [(bmnx + bmxx) / 2, (bmny + bmxy) / 2, (bmnz + bmxz) / 2] };
     }
 
     /* Vertex clustering. The cluster KEY is taken from the vertex
@@ -931,6 +1080,7 @@
     function activateGarment(key) {
       active = garmentCache[key];
       activeKey = key;
+      $('errbox').style.display = 'none';
       modelWrap.clear(); modelWrap.add(active.wrap);
       // Prints keep their garment-space anchors across garments (both
       // models share the normalized frame); re-snap each one onto the
@@ -938,10 +1088,12 @@
       state.layers.forEach(resnapLayer);
       rebuildAllDecals();
       renderLayers();
+      markGarmentCards();
     }
     var pendingLoads = {};
     function loadGarment(key) {
       state.garment = key;
+      markGarmentCards();
       if (garmentCache[key]) { setLoading(false); activateGarment(key); return; }
       setLoading(true, 'Loading the ' + GARMENTS[key].name + '…');
       // A garment already in flight is never fetched twice: rapid
@@ -971,7 +1123,7 @@
           state.garment = activeKey;
           markGarmentCards();
         }
-        showError('Could not load the 3D model (' + GARMENTS[key].url + '). ' + (err && err.message ? err.message : ''));
+        showError('Could not load the 3D model (' + GARMENTS[key].url + '). ' + (err && err.message ? err.message : '') + ' Click the garment card to retry.', true);
       });
     }
 
@@ -1098,14 +1250,17 @@
       var w = L.size * 0.0019;
       var h = w / L.aspect;
       // Depth budget: the two panels of these shell garments sit
-      // ~0.7 apart, so the box reaches at most 0.42 behind the
+      // ~0.7 apart, so the box reaches at most 0.55 behind the
       // anchor — enough for the cloth to curve away under the whole
-      // print (the art wraps instead of being sliced at the edges)
-      // but never far enough to touch the opposite panel — and
-      // 0.14 in front of it, for folds and pocket fronts that rise
-      // toward the projector. The sheet guard in buildDecalGeometry
-      // handles every case the budget alone cannot.
-      var back = clamp(Math.max(w, h) * 0.55, 0.16, 0.42);
+      // print (the art wraps instead of being sliced at the edges,
+      // even on shoulders and sides with a large print) but never
+      // far enough to touch the opposite panel — and 0.14 in front
+      // of it, for folds and pocket fronts that rise toward the
+      // projector. The sheet guard in buildDecalGeometry handles
+      // every case the budget alone cannot: the opposite panel is
+      // behind the front sheet, so the guard — not this cap — is
+      // what keeps it out.
+      var back = clamp(Math.max(w, h) * 0.55, 0.16, 0.55);
       var front = 0.14;
       var d = back + front;
       var ra = rotatedAxes(L);
@@ -1145,7 +1300,12 @@
       // rendered at full brightness next to shaded cloth — the
       // pasted-on look of a sticker instead of ink in the fabric.
       mesh.receiveShadow = true;
-      mesh.renderOrder = 20 + state.layers.indexOf(L);
+      // Stacking is real: the top-listed print draws last (and sits a
+      // hair higher), so it wins wherever two prints overlap on the
+      // cloth. All prints share the same base lift; the per-layer
+      // offset only separates their depth values.
+      mesh.renderOrder = 20 + layerTopRank(L);
+      mesh.position.copy(L.nrm).multiplyScalar(layerTopRank(L) * 0.0005);
       mesh.frustumCulled = false;
       mesh.userData.layerId = L.id;
       decalGroup.add(mesh);
@@ -1214,6 +1374,14 @@
     var raycaster = new THREE.Raycaster();
     var drag = null;   // {mode, layer, pointerId, grabU, grabV, frameProj, startSize, startRot, startDist, startAng}
     var clickCand = null; // canvas press that hit no print: if it ends as a click, it deselects
+    var hintDismissed = false;
+    // The hint is about dragging PRINTS: it shows only while at least
+    // one print exists, hides once the user presses the canvas, and
+    // comes back when a new print is added (addLayer resets the flag).
+    function updateDragHint() {
+      var h = $('dragHint');
+      if (h) h.style.opacity = (state.layers.length && !hintDismissed) ? '' : '0';
+    }
     var edSync = null; // editor slider sync closure for the selected layer
     var tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3();
 
@@ -1411,10 +1579,15 @@
       controls.enabled = true;
       canvas.style.cursor = '';
       renderLayers(); // refresh size/position readouts in the list + editor
+      // renderLayers rebuilds the list DOM: hand focus back to the
+      // dragged print's row, or a keyboard user loses their place
+      // after every canvas drag.
+      var rowMain = document.querySelector('[data-lid="' + L.id + '"] .layer-main');
+      if (rowMain) rowMain.focus();
     }
     stage.addEventListener('pointerdown', function (e) {
       if (e.target !== canvas) return; // presses on stage buttons stay button presses
-      var hint = $('dragHint'); if (hint) hint.style.opacity = '0';
+      hintDismissed = true; updateDragHint();
       if (e.button !== undefined && e.button !== 0) return;
       if (startDrag(e)) {
         e.stopPropagation();
@@ -1471,6 +1644,38 @@
       if (state.selectedId !== null) { state.selectedId = null; renderLayers(); }
     });
 
+    // Keyboard camera: the canvas is focusable, and arrow keys orbit /
+    // tilt, + / - zoom — the aria-label promises orbit interaction, so
+    // it must not be pointer-only. A preset flight ends, as with a
+    // pointer grab, because the camera has left the preset.
+    canvas.setAttribute('tabindex', '0');
+    canvas.addEventListener('keydown', function (e) {
+      if (!active) return;
+      var off = camera.position.clone().sub(controls.target);
+      var step = (e.shiftKey ? 0.24 : 0.12);
+      var handled = true;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        off.applyAxisAngle(new THREE.Vector3(0, 1, 0), e.key === 'ArrowLeft' ? step : -step);
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        var axis = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+        var tilt = off.clone().applyAxisAngle(axis, e.key === 'ArrowUp' ? -step * 0.6 : step * 0.6);
+        var polar = Math.acos(clamp(tilt.clone().normalize().y, -1, 1));
+        if (polar < controls.minPolarAngle || polar > controls.maxPolarAngle) return;
+        off.copy(tilt);
+      } else if (e.key === '+' || e.key === '=') {
+        off.multiplyScalar(0.9);
+      } else if (e.key === '-' || e.key === '_') {
+        off.multiplyScalar(1.1);
+      } else handled = false;
+      if (!handled) return;
+      e.preventDefault();
+      off.setLength(clamp(off.length(), controls.minDistance, controls.maxDistance));
+      camera.position.copy(controls.target).add(off);
+      camera.lookAt(controls.target);
+      camAnim = null;
+      setActiveView(null);
+    });
+
     // Hover feedback: a "move" cursor over any grabbable print.
     var hoverQueued = false;
     canvas.addEventListener('pointermove', function (e) {
@@ -1504,10 +1709,18 @@
     resize();
 
     // Portrait stages need the camera further back or wide garments
-    // (arms out) clip at the sides.
+    // (arms out) clip at the sides — but only as far as the garment
+    // on stage actually needs. The old 1.15/aspect rule pushed the
+    // camera far past the fit distance, so on a portrait stage the
+    // garment filled barely a third of the stage.
     function frameDist() {
       var a = stage.clientWidth / Math.max(1, stage.clientHeight);
-      return 6.1 * (a < 1 ? Math.min(2.0, 1.15 / a) : 1);
+      if (a >= 1) return 6.1;
+      var w = active ? (active.bounds.maxX - active.bounds.minX) : 3.1;
+      // Fit the garment's width with a small margin at this aspect
+      // (vertical FOV 38°), never closer than the height fit.
+      var dW = (w / 0.85) / (2 * Math.tan(19 * Math.PI / 180) * a);
+      return Math.max(6.1, Math.min(dW, 12));
     }
     var camAnim = null;
     function flyTo(azimuthDeg) {
@@ -1564,11 +1777,6 @@
       fabricMat.color.set(state.color.hex);
       $('colorName').textContent = state.color.name;
       $('colorHex').textContent = state.color.hex;
-      // The custom-color picker opens on whatever value it holds:
-      // keep it synced to the current fabric color, so picking a
-      // preset and then opening the picker starts from THAT color
-      // instead of snapping back to the initial black.
-      if (typeof customInput !== 'undefined' && customInput) customInput.value = state.color.hex;
     }
 
     /* --- garment cards --- */
@@ -1580,6 +1788,10 @@
         var on = c.dataset.garment === state.garment;
         c.classList.toggle('on', on);
         c.setAttribute('aria-pressed', String(on));
+        // A card claims its garment only once it is on stage: while
+        // the 7–14 MB file is still loading, the requested card reads
+        // as loading instead of selected.
+        c.classList.toggle('loading', on && activeKey !== c.dataset.garment);
       });
     }
     Object.keys(GARMENTS).forEach(function (key) {
@@ -1626,7 +1838,7 @@
       swWrap.appendChild(b);
     });
     var customInput = document.createElement('input');
-    customInput.type = 'color'; customInput.value = COLORS[0].hex;
+    customInput.type = 'color'; customInput.value = '#7c5cff';
     customInput.className = 'sw-color'; customInput.title = 'Custom color';
     customInput.setAttribute('aria-label', 'Custom fabric color');
     customInput.addEventListener('input', function () {
@@ -1635,7 +1847,16 @@
       customInput.classList.add('on');
       applyColor();
     });
-    swWrap.appendChild(customInput);
+    // The custom slot must not read as just another preset: it gets a
+    // "+" badge, and it keeps its own value instead of mirroring the
+    // active preset (which made it a duplicate of whatever was picked).
+    var customWrap = document.createElement('span');
+    customWrap.className = 'sw-custom';
+    customWrap.appendChild(customInput);
+    var customPlus = document.createElement('span');
+    customPlus.className = 'sw-plus'; customPlus.textContent = '+'; customPlus.setAttribute('aria-hidden', 'true');
+    customWrap.appendChild(customPlus);
+    swWrap.appendChild(customWrap);
 
     /* --- layers --- */
     function makeTexture(source) {
@@ -1661,9 +1882,22 @@
       }, partial);
       if (partial.pos) L.pos = partial.pos.clone();
       if (partial.nrm) L.nrm = partial.nrm.clone();
-      if (!partial.pos && active) placeAt(L, 'front');
+      if (!partial.pos && active) {
+        placeAt(L, 'front');
+        // A fresh upload must not land exactly on top of the prints
+        // already there: cascade it to a different quadrant of the
+        // chest (cycling), then re-snap onto the cloth. Without this
+        // every upload in a batch stacked on the same chest anchor
+        // and only the top print was visible or grabbable.
+        var cascade = [[0.14, -0.14], [-0.14, 0.14], [0.14, 0.14], [-0.14, -0.14]][state.layers.length % 4];
+        L.pos.x += cascade[0]; L.pos.y += cascade[1];
+        resnapLayer(L);
+      }
       L.tex = makeTexture(L.source);
-      state.layers.push(L);
+      // A new print goes to the top of the list — and the top of the
+      // stack on the model (list order is layer order).
+      state.layers.unshift(L);
+      hintDismissed = false; updateDragHint();
       state.selectedId = L.id;
       scheduleDecals(); renderLayers();
       // quiet: a multi-file add toasts once for the whole batch
@@ -1672,6 +1906,41 @@
       return L;
     }
     function getLayer(id) { return state.layers.find(function (l) { return l.id === id; }); }
+    /* Layer order: the list order IS the stack order — the first row is
+       the top layer on the model. Rank 0 is the bottom layer. */
+    function layerTopRank(L) {
+      return state.layers.length - 1 - state.layers.indexOf(L);
+    }
+    /* Refresh stacking on the meshes already on the model, without
+       re-clipping any geometry: a reorder only changes draw order
+       (renderOrder) and the hair of lift that separates the layers. */
+    function applyLayerOrder() {
+      state.layers.forEach(function (L) {
+        var m = decalMeshes[L.id];
+        if (!m) return;
+        var r = layerTopRank(L);
+        m.renderOrder = 20 + r;
+        m.position.copy(L.nrm).multiplyScalar(r * 0.0005);
+      });
+    }
+    function moveLayer(id, dir) { // dir -1 = up (toward the top of the list), +1 = down
+      var idx = state.layers.findIndex(function (l) { return l.id === id; });
+      var to = idx + dir;
+      if (idx < 0 || to < 0 || to >= state.layers.length) return;
+      var tmp = state.layers[idx]; state.layers[idx] = state.layers[to]; state.layers[to] = tmp;
+      applyLayerOrder();
+      renderLayers();
+      // The row re-renders: hand focus back to the same move button
+      // in its new place — or the row itself when that button is now
+      // disabled at the end of the list.
+      var act = dir < 0 ? 'up' : 'down';
+      var btn = document.querySelector('[data-lid="' + id + '"] [data-act="' + act + '"]');
+      if (btn && !btn.disabled) btn.focus();
+      else {
+        var main = document.querySelector('[data-lid="' + id + '"] .layer-main');
+        if (main) main.focus();
+      }
+    }
     function removeLayer(id) {
       var L = getLayer(id);
       // If the print being removed is mid-drag, end the gesture first —
@@ -1691,13 +1960,15 @@
       if (q) { decalGroup.remove(q); delete hitQuads[id]; }
       state.layers = state.layers.filter(function (l) { return l.id !== id; });
       if (L) { if (L.tex) L.tex.dispose(); if (L.mat) L.mat.dispose(); }
-      if (state.selectedId === id) state.selectedId = state.layers.length ? state.layers[state.layers.length - 1].id : null;
+      if (state.selectedId === id) state.selectedId = state.layers.length ? state.layers[0].id : null;
       gizmoKey = '';
+      applyLayerOrder();
       scheduleDecals(); renderLayers();
     }
     function renderLayers() {
       var list = $('layerList');
       list.innerHTML = '';
+      updateDragHint();
       $('layerCount').textContent = state.layers.length === 0 ? 'None yet' : state.layers.length + (state.layers.length === 1 ? ' print' : ' prints');
       if (!state.layers.length) {
         list.innerHTML = '<div class="layer-empty">Nothing printed yet. Upload a logo above — it is projected onto the garment instantly, wrapping the fabric, and you can drag it anywhere on the cloth: chest, sleeves, hood, back.</div>';
@@ -1706,7 +1977,8 @@
         updateGizmo();
         return;
       }
-      state.layers.forEach(function (L) {
+      state.layers.forEach(function (L, li) {
+        var isFirst = li === 0, isLast = li === state.layers.length - 1;
         var row = document.createElement('div');
         row.className = 'layer' + (L.id === state.selectedId ? ' on' : '');
         row.setAttribute('data-lid', L.id);
@@ -1717,12 +1989,18 @@
             '<span class="lsub">' + L.side + ' side · ' + Math.round(L.size / 3.3) + '% size</span></span>' +
           '</button>' +
           '<span class="licons">' +
-            '<button type="button" class="icon-btn" data-act="vis" aria-label="Toggle visibility" aria-pressed="' + L.visible + '">' +
+            '<button type="button" class="icon-btn" data-act="up" aria-label="Move print ' + escHtml(L.name) + ' up"' + (isFirst ? ' disabled' : '') + '>' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>' +
+            '</button>' +
+            '<button type="button" class="icon-btn" data-act="down" aria-label="Move print ' + escHtml(L.name) + ' down"' + (isLast ? ' disabled' : '') + '>' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10l6 6 6-6"/></svg>' +
+            '</button>' +
+            '<button type="button" class="icon-btn" data-act="vis" aria-label="Toggle visibility of ' + escHtml(L.name) + '" aria-pressed="' + L.visible + '">' +
               (L.visible
                 ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg>'
                 : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l16 16M9.9 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6 8A16.6 16.6 0 0 0 2 12s3.5 7 10 7c1.2 0 2.3-.2 3.3-.6"/></svg>') +
             '</button>' +
-            '<button type="button" class="icon-btn danger" data-act="del" aria-label="Remove artwork">' +
+            '<button type="button" class="icon-btn danger" data-act="del" aria-label="Remove ' + escHtml(L.name) + '">' +
               '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>' +
             '</button>' +
           '</span>';
@@ -1741,6 +2019,8 @@
           var v = document.querySelector('[data-lid="' + L.id + '"] [data-act="vis"]');
           if (v) v.focus();
         });
+        row.querySelector('[data-act="up"]').addEventListener('click', function () { moveLayer(L.id, -1); });
+        row.querySelector('[data-act="down"]').addEventListener('click', function () { moveLayer(L.id, 1); });
         row.querySelector('[data-act="del"]').addEventListener('click', function () {
           var idx = state.layers.indexOf(L);
           removeLayer(L.id); toast('Print removed.');
@@ -1793,6 +2073,11 @@
         // the side just as a drag can.
         if (L.nrm.z < -0.35) L.side = 'back';
         else if (L.nrm.z > 0.35) L.side = 'front';
+        // The Flip button shows its state like the Front/Back segment
+        // does: pressed when the print is flipped.
+        var flipBtn = $('ed-flip');
+        flipBtn.setAttribute('aria-pressed', String(L.flip));
+        flipBtn.classList.toggle('on', L.flip);
         // The list row shows side + size too: update it in place
         // instead of leaving it stale until the next full render.
         var rowSub = document.querySelector('[data-lid="' + L.id + '"] .lsub');
@@ -1802,8 +2087,13 @@
         y.value = Math.round((L.pos.y - chestY) * 100);
         rot.value = L.rot; op.value = Math.round(L.opacity * 100);
         $('ed-size-o').textContent = Math.round(L.size / 3.3) + '%';
-        $('ed-x-o').textContent = fmt(Math.round(L.pos.x * 100));
-        $('ed-y-o').textContent = fmt(Math.round((L.pos.y - chestY) * 100));
+        // Left/right and up/down read as a percentage of the garment's
+        // half-extent in that axis (0% centred, ±100% at the edge),
+        // so they mean something like the Size % does.
+        var xDen = Math.max(Math.abs(xMin), Math.abs(xMax)) || 1;
+        var yDen = Math.max(Math.abs(yMin), Math.abs(yMax)) || 1;
+        $('ed-x-o').textContent = fmt(Math.round(Math.round(L.pos.x * 100) / xDen * 100)) + '%';
+        $('ed-y-o').textContent = fmt(Math.round(Math.round((L.pos.y - chestY) * 100) / yDen * 100)) + '%';
         $('ed-rot-o').textContent = L.rot + '°';
         $('ed-op-o').textContent = Math.round(L.opacity * 100) + '%';
         mount.querySelectorAll('[data-side]').forEach(function (bb) {
@@ -1829,7 +2119,7 @@
           flyTo(bb.dataset.side === 'back' ? 180 : 0);
         });
       });
-      $('ed-flip').addEventListener('click', function () { L.flip = !L.flip; scheduleDecalFor(L); });
+      $('ed-flip').addEventListener('click', function () { L.flip = !L.flip; sync(); scheduleDecalFor(L); });
       $('ed-dup').addEventListener('click', function () {
         // Own texture + material: sharing either would break the original
         // when one of the two prints is removed.
@@ -1883,7 +2173,14 @@
       // exactly: it used to accept ANY image/* type, so an SVG or
       // HEIC dropped here took a different path than the same file
       // picked through the button — and failed later, or silently.
-      var images = files.filter(function (f) { return /^image\/(png|jpeg|webp|gif)$/.test(f.type || ''); });
+      var images = files.filter(function (f) {
+        if (/^image\/(png|jpeg|webp|gif)$/.test(f.type || '')) return true;
+        // Some browsers and shares hand over an empty or generic MIME
+        // type for a perfectly good image: fall back to the extension
+        // and let the read itself fail gracefully if the bytes are not
+        // an image at all.
+        return /\.(png|jpe?g|webp|gif)$/i.test(f.name || '');
+      });
       if (!images.length) {
         if (files.length) toast('That file is not a supported image — try a PNG, JPG, WebP or GIF.');
         return;
@@ -2006,15 +2303,19 @@
       $('spinBtn').setAttribute('aria-pressed', String(state.autoSpin));
     });
     function makeSnapshotBg() {
-      var c = document.createElement('canvas'); c.width = 16; c.height = 512;
+      var c = document.createElement('canvas'); c.width = c.height = 1200;
       var g = c.getContext('2d');
-      var grad = g.createLinearGradient(0, 0, 0, 512);
+      // The stage backdrop is a radial gradient (130% 100% at 50% 22%),
+      // not a linear one: reproduce it, so the export matches what the
+      // user sees instead of a flat grey wash.
+      var grad = g.createRadialGradient(600, 264, 0, 600, 264, 1560);
       grad.addColorStop(0, snapshotStops[0]); grad.addColorStop(0.58, snapshotStops[1]); grad.addColorStop(1, snapshotStops[2]);
-      g.fillStyle = grad; g.fillRect(0, 0, 16, 512);
+      g.fillStyle = grad; g.fillRect(0, 0, 1200, 1200);
       var t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;
       return t;
     }
+    var snapshotBusy = false;
     function snapshot(transparent) {
       // No garment on stage yet (still loading, or its load failed):
       // never hand the user a blank PNG with a success message. The
@@ -2022,6 +2323,22 @@
       // stage shows the old one, and the file would be named for
       // the new one.
       if (!active || state.garment !== activeKey) { toast('The garment is still loading — try again in a moment.'); return; }
+      if (snapshotBusy) return;
+      snapshotBusy = true;
+      // The export renders a 1200×1200 frame and encodes a PNG on the
+      // main thread: disable both export buttons and say so first,
+      // then let the browser paint that state before the heavy work.
+      var btns = [$('shotBtn'), $('downloadBtn')];
+      btns.forEach(function (b) { b.disabled = true; });
+      toast('Saving your design…');
+      setTimeout(function () {
+        try { snapshotNow(transparent); } finally {
+          snapshotBusy = false;
+          btns.forEach(function (b) { b.disabled = false; });
+        }
+      }, 30);
+    }
+    function snapshotNow(transparent) {
       var w = stage.clientWidth, h = stage.clientHeight;
       // The export is always exactly 1200×1200: the renderer's pixel
       // ratio is a display property, and letting it leak in made the
@@ -2031,6 +2348,14 @@
       renderer.setPixelRatio(1);
       renderer.setSize(1200, 1200, false);
       camera.aspect = 1; camera.updateProjectionMatrix();
+      // Frame the export like the preset views (standard distance,
+      // current azimuth): a square render at the user's arbitrary
+      // zoom or a portrait stage's pushed-back distance framed the
+      // garment differently from the preview.
+      var prevCamPos = camera.position.clone();
+      var dir = camera.position.clone().sub(controls.target).normalize();
+      camera.position.copy(controls.target).addScaledVector(dir, 6.1);
+      camera.lookAt(controls.target);
       var prevGround = ground.visible, prevPool = pool.visible, prevGizmo = gizmo.visible;
       gizmo.visible = false; // the selection outline is an editor aid, not part of the design
       var bgTex = null;
@@ -2044,6 +2369,7 @@
       renderer.setPixelRatio(prevPR);
       renderer.setSize(w, h, false);
       camera.aspect = w / h; camera.updateProjectionMatrix();
+      camera.position.copy(prevCamPos); camera.lookAt(controls.target);
       renderer.render(scene, camera);
       var a = document.createElement('a');
       a.href = url;
