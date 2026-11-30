@@ -1645,6 +1645,9 @@
     window.addEventListener('pointercancel', function () { clickCand = null; });
     window.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
+      // Esc inside a text field, select or colour input must not
+      // deselect the print being edited — it would close the editor.
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       // Esc mid-drag ends the gesture; only a free-standing Esc deselects.
       if (drag) { endDrag(); return; }
       if (state.selectedId !== null) { state.selectedId = null; renderLayers(); }
@@ -1964,7 +1967,7 @@
       updateDragHint();
       $('layerCount').textContent = state.layers.length === 0 ? 'None yet' : state.layers.length + (state.layers.length === 1 ? ' print' : ' prints');
       if (!state.layers.length) {
-        list.innerHTML = '<div class="layer-empty">Nothing printed yet. Upload a logo above — it is projected onto the garment instantly, wrapping the fabric, and you can drag it anywhere on the cloth: chest, sleeves, hood, back.</div>';
+        list.innerHTML = '<div class="layer-empty">Nothing printed yet. Upload a logo, add text or draw above — it is projected onto the garment instantly, wrapping the fabric, and you can drag it anywhere on the cloth: chest, sleeves, hood, back.</div>';
         $('editorMount').innerHTML = '';
         edSync = null;
         updateGizmo();
@@ -2035,9 +2038,24 @@
       var b = active ? active.bounds : { minX: -1.5, maxX: 1.5, minY: 0, maxY: 2.05 };
       var xMin = Math.round(b.minX * 100), xMax = Math.round(b.maxX * 100);
       var yMin = Math.round((b.minY - chestY) * 100), yMax = Math.round((b.maxY - chestY) * 100);
+      var textBlock = '';
+      if (L.text) {
+        textBlock =
+          '<div class="ctl"><div class="ctl-head"><label for="ed-text">Text</label></div>' +
+          '<textarea id="ed-text" rows="2" maxlength="120">' + escHtml(L.text.text) + '</textarea></div>' +
+          '<div class="ctl"><div class="ctl-head"><label for="ed-font">Font</label></div>' +
+          '<select id="ed-font">' + TEXT_FONTS.map(function (f) {
+            return '<option value="' + f[0] + '"' + (f[0] === L.text.font ? ' selected' : '') + '>' + f[1] + '</option>';
+          }).join('') + '</select></div>' +
+          '<div class="ctl-row"><div class="ctl"><div class="ctl-head"><label for="ed-tsize">Text size</label><output id="ed-tsize-o">' + L.text.size + '</output></div>' +
+          '<input type="range" id="ed-tsize" min="24" max="160" step="2" value="' + L.text.size + '"></div>' +
+          '<div class="ctl"><div class="ctl-head"><span>Colour</span></div>' +
+          '<input type="color" id="ed-tcolor" class="sw-color" value="' + escHtml(L.text.color) + '" aria-label="Text colour"></div></div>';
+      }
       mount.innerHTML =
         '<div class="editor"><h3>Position — ' + escHtml(L.name) + '</h3>' +
         '<p class="tip">Drag the print right on the garment: body to move it anywhere on the cloth, corners to resize, top handle to rotate. Sliders below do the same job precisely. Done, Esc, or a tap on empty space deselects it.</p>' +
+        textBlock +
         '<div class="ctl"><div class="ctl-head"><label for="ed-size">Size</label><output id="ed-size-o"></output></div>' +
         '<input type="range" id="ed-size" min="60" max="820" step="2"></div>' +
         '<div class="ctl"><div class="ctl-head"><label for="ed-x">Left / right</label><output id="ed-x-o"></output></div>' +
@@ -2093,6 +2111,23 @@
         });
       }
       edSync = sync;
+      var edText = $('ed-text');
+      if (edText) {
+        var textTimer = null;
+        var editText = function () {
+          L.text.text = edText.value;
+          L.text.font = $('ed-font').value;
+          L.text.size = +$('ed-tsize').value;
+          L.text.color = $('ed-tcolor').value;
+          $('ed-tsize-o').textContent = $('ed-tsize').value;
+          clearTimeout(textTimer);
+          textTimer = setTimeout(function () { updateTextLayer(L); }, 150);
+        };
+        edText.addEventListener('input', editText);
+        $('ed-font').addEventListener('change', editText);
+        $('ed-tsize').addEventListener('input', editText);
+        $('ed-tcolor').addEventListener('input', editText);
+      }
       size.addEventListener('input', function () { L.size = +size.value; sync(); scheduleDecalFor(L); });
       x.addEventListener('input', function () { nudgeLayer(L, +x.value / 100 - L.pos.x, 0); sync(); });
       y.addEventListener('input', function () { nudgeLayer(L, 0, chestY + (+y.value) / 100 - L.pos.y); sync(); });
@@ -2113,11 +2148,14 @@
       $('ed-dup').addEventListener('click', function () {
         // Own texture + material: sharing either would break the original when
         // one of the two prints is removed.
-        var copy = addLayer({
+        var dupPartial = {
           source: L.source, thumb: L.thumb, aspect: L.aspect, name: L.name + ' copy',
           side: L.side, pos: L.pos.clone().add(new THREE.Vector3(0.14, -0.14, 0)), nrm: L.nrm.clone(),
           size: L.size, rot: L.rot, opacity: L.opacity, flip: L.flip, visible: L.visible
-        });
+        };
+        // A duplicated text print stays a text print (editable), not a flat image.
+        if (L.text) dupPartial.text = { text: L.text.text, font: L.text.font, size: L.text.size, color: L.text.color };
+        var copy = addLayer(dupPartial);
         resnapLayer(copy); scheduleDecals();
         // addLayer rendered the editor before the re-snap moved the copy onto the
         // cloth: render again so the sliders and list show where it actually landed.
@@ -2251,6 +2289,122 @@
       } catch (e) { /* alpha scan unavailable: use the image as-is */ }
       return { source: c, aspect: w / h, thumb: makeThumb(c) };
     }
+
+    /* --- text & drawing: both become ordinary print layers --- */
+    var TEXT_FONTS = [
+      ['sans', 'Sans', "Arial, Helvetica, system-ui, sans-serif"],
+      ['serif', 'Serif', "Georgia, 'Times New Roman', serif"],
+      ['mono', 'Mono', "'Courier New', Courier, monospace"],
+      ['display', 'Display', "Impact, 'Arial Black', sans-serif"],
+      ['script', 'Script', "'Brush Script MT', 'Segoe Script', cursive"]
+    ];
+    function textFontStack(key) {
+      var f = TEXT_FONTS.find(function (x) { return x[0] === key; });
+      return f ? f[2] : TEXT_FONTS[0][2];
+    }
+    function textLayerName(t) {
+      var s = String(t).split('\n')[0].trim();
+      return s.length > 24 ? s.slice(0, 24) : s;
+    }
+    function renderTextCanvas(text, font, size, color) {
+      var stack = textFontStack(font);
+      var probe = document.createElement('canvas').getContext('2d');
+      probe.font = size + 'px ' + stack;
+      var maxW = 1500, lines = [];
+      String(text).split('\n').forEach(function (para) {
+        var words = para.split(/\s+/).filter(Boolean);
+        if (!words.length) { lines.push(''); return; }
+        var cur = words[0];
+        for (var i = 1; i < words.length; i++) {
+          var test = cur + ' ' + words[i];
+          if (probe.measureText(test).width > maxW) { lines.push(cur); cur = words[i]; }
+          else cur = test;
+        }
+        lines.push(cur);
+      });
+      lines = lines.slice(0, 4);
+      var widths = lines.map(function (l) { return probe.measureText(l).width; });
+      var widest = Math.max.apply(null, widths.concat([1]));
+      var pad = Math.max(8, Math.round(size * 0.25));
+      var lh = size * 1.25;
+      var c = document.createElement('canvas');
+      c.width = Math.min(2048, Math.ceil(widest) + pad * 2);
+      c.height = Math.ceil(lines.length * lh + pad * 2);
+      var g = c.getContext('2d');
+      g.font = size + 'px ' + stack;
+      g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+      lines.forEach(function (l, i) { g.fillText(l, c.width / 2, pad + lh * (i + 0.5)); });
+      return c;
+    }
+    function addTextLayer() {
+      var text = $('textInput').value;
+      if (!text.trim()) { toast('Type some text first.'); return; }
+      var params = { text: text, font: $('textFont').value, size: +$('textSize').value, color: $('textColor').value };
+      var prep = prepareImage(renderTextCanvas(params.text, params.font, params.size, params.color));
+      if (!prep) { toast('Could not render that text.'); return; }
+      addLayer({ source: prep.source, thumb: prep.thumb, aspect: prep.aspect, name: textLayerName(params.text), text: params });
+    }
+    function updateTextLayer(L) {
+      if (!L.text || !L.text.text.trim()) return;
+      var prep = prepareImage(renderTextCanvas(L.text.text, L.text.font, L.text.size, L.text.color));
+      if (!prep) return;
+      if (L.tex) L.tex.dispose();
+      L.source = prep.source; L.aspect = prep.aspect; L.thumb = prep.thumb;
+      L.name = textLayerName(L.text.text);
+      L.tex = makeTexture(L.source);
+      if (L.mat) { L.mat.map = L.tex; L.mat.needsUpdate = true; }
+      scheduleDecalFor(L);
+      var row = document.querySelector('[data-lid="' + L.id + '"]');
+      if (row) {
+        var img = row.querySelector('.thumb img'); if (img) img.src = L.thumb;
+        var nm = row.querySelector('.lname'); if (nm) nm.textContent = L.name;
+      }
+      var h3 = document.querySelector('#editorMount .editor h3');
+      if (h3) h3.textContent = 'Position — ' + L.name;
+    }
+    $('textSize').addEventListener('input', function () { $('textSizeO').textContent = $('textSize').value; });
+    $('addTextBtn').addEventListener('click', addTextLayer);
+
+    var drawPad = $('drawPad'), dctx = drawPad.getContext('2d');
+    var drawState = { color: '#ffffff', size: 14, eraser: false };
+    var drawStroke = null;
+    function drawPadPos(e) {
+      var r = drawPad.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * drawPad.width / r.width, y: (e.clientY - r.top) * drawPad.height / r.height };
+    }
+    drawPad.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { drawPad.setPointerCapture(e.pointerId); } catch (err) { /* capture is a nicety */ }
+      var p = drawPadPos(e);
+      drawStroke = p;
+      dctx.globalCompositeOperation = drawState.eraser ? 'destination-out' : 'source-over';
+      dctx.strokeStyle = drawState.color; dctx.fillStyle = drawState.color;
+      dctx.lineWidth = drawState.size; dctx.lineCap = 'round'; dctx.lineJoin = 'round';
+      dctx.beginPath(); dctx.arc(p.x, p.y, drawState.size / 2, 0, Math.PI * 2); dctx.fill();
+    });
+    drawPad.addEventListener('pointermove', function (e) {
+      if (!drawStroke) return;
+      var p = drawPadPos(e);
+      dctx.beginPath(); dctx.moveTo(drawStroke.x, drawStroke.y); dctx.lineTo(p.x, p.y); dctx.stroke();
+      drawStroke = p;
+    });
+    drawPad.addEventListener('pointerup', function () { drawStroke = null; });
+    drawPad.addEventListener('pointercancel', function () { drawStroke = null; });
+    $('brushColor').addEventListener('input', function () { drawState.color = $('brushColor').value; });
+    $('brushSize').addEventListener('input', function () { drawState.size = +$('brushSize').value; $('brushSizeO').textContent = $('brushSize').value; });
+    function setDrawTool(eraser) {
+      drawState.eraser = eraser;
+      $('brushTool').classList.toggle('on', !eraser); $('brushTool').setAttribute('aria-pressed', String(!eraser));
+      $('eraserTool').classList.toggle('on', eraser); $('eraserTool').setAttribute('aria-pressed', String(eraser));
+    }
+    $('brushTool').addEventListener('click', function () { setDrawTool(false); });
+    $('eraserTool').addEventListener('click', function () { setDrawTool(true); });
+    $('clearPadBtn').addEventListener('click', function () { dctx.clearRect(0, 0, drawPad.width, drawPad.height); });
+    $('addDrawBtn').addEventListener('click', function () {
+      var prep = prepareImage(drawPad);
+      if (!prep) { toast('Draw something first — the pad is empty.'); return; }
+      addLayer({ source: prep.source, thumb: prep.thumb, aspect: prep.aspect, name: 'Drawing' });
+    });
 
     /* --- stage controls --- */
     // One place owns the view highlight, so it can never claim a view the camera

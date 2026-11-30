@@ -9,8 +9,7 @@
     <meta property="og:description" content="Design real 3D garments in your browser: pick a color, upload your logo, and place it right on the cloth — front, back, sleeves or hood." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://vauth.github.io/Designite/" />
-    <meta property="og:image" content="https://vauth.github.io/Designite/docs/screenshot.png" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="summary" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e8eaed" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e0f12" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -85,14 +84,68 @@
           </div>
         </section>
 
+        <section class="sec" aria-labelledby="h-textdraw">
+          <div class="sec-head"><h2 id="h-textdraw">4 · Text &amp; drawing</h2></div>
+          <div class="sub-block">
+            <h3 class="sub-head">Text</h3>
+            <div class="ctl">
+              <div class="ctl-head"><label for="textInput">Your text</label></div>
+              <textarea id="textInput" rows="2" maxlength="120" placeholder="Type something…"></textarea>
+            </div>
+            <div class="ctl">
+              <div class="ctl-head"><label for="textFont">Font</label></div>
+              <select id="textFont">
+                <option value="sans">Sans</option>
+                <option value="serif">Serif</option>
+                <option value="mono">Mono</option>
+                <option value="display">Display</option>
+                <option value="script">Script</option>
+              </select>
+            </div>
+            <div class="ctl-row">
+              <div class="ctl">
+                <div class="ctl-head"><label for="textSize">Text size</label><output id="textSizeO">72</output></div>
+                <input type="range" id="textSize" min="24" max="160" step="2" value="72">
+              </div>
+              <div class="ctl">
+                <div class="ctl-head"><span>Colour</span></div>
+                <input type="color" id="textColor" class="sw-color" value="#ffffff" aria-label="Text colour">
+              </div>
+            </div>
+            <button type="button" class="btn accent block" id="addTextBtn">Add text as print</button>
+          </div>
+          <div class="sub-block">
+            <h3 class="sub-head">Draw</h3>
+            <canvas id="drawPad" width="1024" height="768" aria-label="Drawing pad. Draw with mouse or touch, then add it as a print."></canvas>
+            <div class="ctl-row">
+              <div class="ctl">
+                <div class="ctl-head"><span>Brush colour</span></div>
+                <input type="color" id="brushColor" class="sw-color" value="#ffffff" aria-label="Brush colour">
+              </div>
+              <div class="ctl">
+                <div class="ctl-head"><label for="brushSize">Brush size</label><output id="brushSizeO">14</output></div>
+                <input type="range" id="brushSize" min="2" max="40" step="1" value="14">
+              </div>
+            </div>
+            <div class="seg" role="group" aria-label="Drawing tool">
+              <button type="button" id="brushTool" class="on" aria-pressed="true">Brush</button>
+              <button type="button" id="eraserTool" aria-pressed="false">Eraser</button>
+            </div>
+            <div class="editor-actions">
+              <button type="button" class="btn ghost" id="clearPadBtn">Clear pad</button>
+              <button type="button" class="btn accent" id="addDrawBtn">Add drawing as print</button>
+            </div>
+          </div>
+        </section>
+
         <section class="sec" aria-labelledby="h-layers">
-          <div class="sec-head"><h2 id="h-layers">4 · Your prints</h2><span class="note" id="layerCount">None yet</span></div>
+          <div class="sec-head"><h2 id="h-layers">5 · Your prints</h2><span class="note" id="layerCount">None yet</span></div>
           <div id="layerList"></div>
           <div id="editorMount"></div>
         </section>
 
         <section class="sec" aria-labelledby="h-download">
-          <div class="sec-head"><h2 id="h-download">5 · Keep it</h2></div>
+          <div class="sec-head"><h2 id="h-download">6 · Keep it</h2></div>
           <button type="button" class="btn accent block" id="downloadBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 20h16"/></svg>
             Download transparent PNG
