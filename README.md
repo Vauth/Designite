@@ -1,17 +1,17 @@
 <p align="center">
-  <img src="https://i.ibb.co/HpDSgfFy/designite-banner.png" alt="Designite — Design it. See it in 3D." width="100%">
+  <a href="https://vauth.github.io/Designite/"><img src="https://i.ibb.co/YT7CjFRS/designite-banner.png" alt="Designite — Design it. See it in 3D." width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://vauth.github.io/Designite/"><img src="https://img.shields.io/badge/demo-vauth.github.io%2FDesignite-orange?style=flat-square" alt="Live demo"></a>
-  <img src="https://img.shields.io/badge/three.js-bundled-blue?style=flat-square" alt="three.js bundled">
-  <img src="https://img.shields.io/badge/build-none-green?style=flat-square" alt="No build step">
-  <img src="https://img.shields.io/badge/WebGL-required-lightgrey?style=flat-square" alt="WebGL required">
+  <a href="https://vauth.github.io/Designite/"><img src="https://img.shields.io/badge/demo-vauth.github.io%2FDesignite-e8480f?style=flat-square" alt="Live demo"></a>
+  <img src="https://img.shields.io/badge/three.js-bundled-e8480f?style=flat-square" alt="three.js bundled">
+  <img src="https://img.shields.io/badge/build-none-e8480f?style=flat-square" alt="No build step">
+  <img src="https://img.shields.io/badge/WebGL-required-e8480f?style=flat-square" alt="WebGL required">
 </p>
 
 <p align="center"><b>Design hoodies, t-shirts &amp; sweatshirts in real 3D.</b> Pick a colour, upload your logo, place it right on the cloth.</p>
 
-<p align="center"><a href="https://vauth.github.io/Designite/"><b>▶ Try the live demo</b></a></p>
+<p align="center"><a href="https://vauth.github.io/Designite/"><img src="https://img.shields.io/badge/Live_Demo-Try_it_now-e8480f?style=for-the-badge" alt="Try the live demo"></a></p>
 
 > The demo goes live once GitHub Pages is enabled (Settings → Pages → Deploy from a branch → `main`, root). Until then, run it locally.
 
