@@ -1816,7 +1816,7 @@
     /* --- color swatches --- */
     var swWrap = $('swatches');
     function clearSwatches() {
-      swWrap.querySelectorAll('.sw, .sw-color, .sw-disc').forEach(function (s) {
+      swWrap.querySelectorAll('.sw, .sw-disc').forEach(function (s) {
         s.classList.remove('on');
         if (s.classList.contains('sw')) s.setAttribute('aria-pressed', 'false');
       });
@@ -1827,6 +1827,7 @@
       b.style.background = c.hex; b.title = c.name; b.setAttribute('aria-label', 'Fabric color ' + c.name);
       b.setAttribute('aria-pressed', String(c.hex === state.color.hex));
       b.addEventListener('click', function () {
+        closePicker(false);
         state.color = c;
         clearSwatches();
         b.classList.add('on');
@@ -1835,32 +1836,197 @@
       });
       swWrap.appendChild(b);
     });
-    var customInput = document.createElement('input');
-    customInput.type = 'color'; customInput.value = '#7c5cff';
-    customInput.className = 'sw-color'; customInput.title = 'Custom color';
-    customInput.setAttribute('aria-label', 'Custom fabric color');
-    // The visible circle is a plain CSS disc showing the custom value;
-    // the native input is transparent on top and opens the picker.
-    var customDisc = document.createElement('span');
-    customDisc.className = 'sw-disc'; customDisc.setAttribute('aria-hidden', 'true');
-    customDisc.style.background = customInput.value;
-    customInput.addEventListener('input', function () {
-      state.color = { name: 'Custom', hex: customInput.value };
-      clearSwatches();
-      customDisc.style.background = customInput.value;
-      customDisc.classList.add('on');
-      applyColor();
-    });
     // The custom slot keeps its own value instead of mirroring the active preset
     // (which made it a duplicate of whatever was picked), and carries a "+" badge.
-    var customWrap = document.createElement('span');
-    customWrap.className = 'sw-custom';
-    customWrap.appendChild(customInput);
-    customWrap.appendChild(customDisc);
+    var customHex = '#7c5cff';
+    var customDisc = document.createElement('span');
+    customDisc.className = 'sw-disc'; customDisc.setAttribute('aria-hidden', 'true');
+    customDisc.style.background = customHex;
     var customPlus = document.createElement('span');
     customPlus.className = 'sw-plus'; customPlus.textContent = '+'; customPlus.setAttribute('aria-hidden', 'true');
-    customWrap.appendChild(customPlus);
-    swWrap.appendChild(customWrap);
+    var customBtn = document.createElement('button');
+    customBtn.type = 'button'; customBtn.className = 'sw-custom';
+    customBtn.setAttribute('aria-label', 'Custom fabric color');
+    customBtn.setAttribute('aria-haspopup', 'true'); customBtn.setAttribute('aria-expanded', 'false');
+    customBtn.appendChild(customDisc); customBtn.appendChild(customPlus);
+    swWrap.appendChild(customBtn);
+
+    /* --- custom color picker --- */
+    // Android's native color input only offers a preset list; desktop opens
+    // a full palette. This picker is built in the page, so every device gets
+    // the same gradient + hue + RGB chooser.
+    function hexToRgb(hex) {
+      var n = parseInt(hex.slice(1), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+    function rgbToHex(r, g, b) {
+      function p(x) { var s = Math.round(x).toString(16); return s.length < 2 ? '0' + s : s; }
+      return '#' + p(r) + p(g) + p(b);
+    }
+    function hsvToRgb(h, s, v) {
+      var c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c, r, g, b;
+      if (h < 60) { r = c; g = x; b = 0; } else if (h < 120) { r = x; g = c; b = 0; }
+      else if (h < 180) { r = 0; g = c; b = x; } else if (h < 240) { r = 0; g = x; b = c; }
+      else if (h < 300) { r = x; g = 0; b = c; } else { r = c; g = 0; b = x; }
+      return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
+    }
+    function rgbToHsv(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+      if (d) {
+        if (mx === r) h = ((g - b) / d) % 6;
+        else if (mx === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60; if (h < 0) h += 360;
+      }
+      return { h: h, s: mx ? d / mx : 0, v: mx };
+    }
+    var customHSV = rgbToHsv(124, 92, 255);
+    var pickerPrev = null;
+    var pickerEl = document.createElement('div');
+    pickerEl.className = 'cpick'; pickerEl.hidden = true;
+    pickerEl.innerHTML =
+      '<div class="cpick-head"><span>Custom color</span>' +
+      '<button type="button" class="cpick-x" aria-label="Close color picker">×</button></div>' +
+      '<div class="sv" tabindex="0" role="slider" aria-label="Color shade" aria-valuetext=""></div>' +
+      '<input type="range" class="hue" min="0" max="360" step="1" value="258" aria-label="Hue">' +
+      '<div class="cpick-fields">' +
+      '<span class="cpick-prev" aria-hidden="true"></span>' +
+      '<label class="f-hex">Hex<input type="text" class="hex" value="#7c5cff" maxlength="7" spellcheck="false" aria-label="Hex color"></label>' +
+      '<label class="f-num">R<input type="number" class="ch-r" min="0" max="255" aria-label="Red"></label>' +
+      '<label class="f-num">G<input type="number" class="ch-g" min="0" max="255" aria-label="Green"></label>' +
+      '<label class="f-num">B<input type="number" class="ch-b" min="0" max="255" aria-label="Blue"></label>' +
+      '</div>' +
+      '<div class="cpick-actions">' +
+      '<button type="button" class="btn ghost cpick-cancel">Cancel</button>' +
+      '<button type="button" class="btn accent cpick-done">Done</button></div>';
+    swWrap.closest('section').appendChild(pickerEl);
+    var svEl = pickerEl.querySelector('.sv');
+    var knobEl = document.createElement('span');
+    knobEl.className = 'sv-knob'; knobEl.setAttribute('aria-hidden', 'true');
+    svEl.appendChild(knobEl);
+    var hueEl = pickerEl.querySelector('.hue');
+    var hexEl = pickerEl.querySelector('.hex');
+    var rEl = pickerEl.querySelector('.ch-r');
+    var gEl = pickerEl.querySelector('.ch-g');
+    var bEl = pickerEl.querySelector('.ch-b');
+    var prevEl = pickerEl.querySelector('.cpick-prev');
+    function currentHex() {
+      var rgb = hsvToRgb(customHSV.h, customHSV.s, customHSV.v);
+      return rgbToHex(rgb.r, rgb.g, rgb.b);
+    }
+    function applyCustom(hex) {
+      state.color = { name: 'Custom', hex: hex };
+      customHex = hex;
+      clearSwatches();
+      customDisc.style.background = hex;
+      customDisc.classList.add('on');
+      applyColor();
+    }
+    function syncPicker() {
+      var hex = currentHex();
+      var rgb = hexToRgb(hex);
+      svEl.style.background =
+        'linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(' + Math.round(customHSV.h) + ', 100%, 50%)';
+      knobEl.style.left = (customHSV.s * 100) + '%';
+      knobEl.style.top = ((1 - customHSV.v) * 100) + '%';
+      svEl.setAttribute('aria-valuetext', hex);
+      hueEl.value = String(Math.round(customHSV.h));
+      hexEl.value = hex;
+      rEl.value = String(rgb.r); gEl.value = String(rgb.g); bEl.value = String(rgb.b);
+      prevEl.style.background = hex;
+    }
+    function openPicker() {
+      pickerPrev = state.color;
+      var start = hexToRgb(state.color.name === 'Custom' ? state.color.hex : customHex);
+      customHSV = rgbToHsv(start.r, start.g, start.b);
+      pickerEl.hidden = false;
+      customBtn.setAttribute('aria-expanded', 'true');
+      syncPicker();
+      svEl.focus({ preventScroll: true });
+      pickerEl.scrollIntoView({ block: 'nearest' });
+      // Same sticky-stage trap as the editor: 'nearest' can park the
+      // picker's header underneath the stage on phones — nudge it clear.
+      if (getComputedStyle(stage).position === 'sticky') {
+        var under = stage.getBoundingClientRect().bottom + 12 - pickerEl.getBoundingClientRect().top;
+        if (under > 0) window.scrollBy(0, -under);
+      }
+    }
+    function closePicker(restore) {
+      if (!pickerEl || pickerEl.hidden) return;
+      pickerEl.hidden = true;
+      customBtn.setAttribute('aria-expanded', 'false');
+      if (restore && pickerPrev) {
+        state.color = pickerPrev;
+        clearSwatches();
+        if (pickerPrev.name === 'Custom') {
+          customHex = pickerPrev.hex;
+          customDisc.style.background = pickerPrev.hex;
+          customDisc.classList.add('on');
+        } else {
+          swWrap.querySelectorAll('.sw').forEach(function (b) {
+            if (b.title === pickerPrev.name) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
+          });
+        }
+        applyColor();
+      }
+      pickerPrev = null;
+    }
+    function svFromEvent(e) {
+      var r = svEl.getBoundingClientRect();
+      customHSV.s = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      customHSV.v = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      syncPicker();
+      applyCustom(currentHex());
+    }
+    svEl.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      svEl.setPointerCapture(e.pointerId);
+      svFromEvent(e);
+    });
+    svEl.addEventListener('pointermove', function (e) { if (e.buttons) svFromEvent(e); });
+    svEl.addEventListener('keydown', function (e) {
+      var step = 0.05, used = true;
+      if (e.key === 'ArrowLeft') customHSV.s = Math.max(0, customHSV.s - step);
+      else if (e.key === 'ArrowRight') customHSV.s = Math.min(1, customHSV.s + step);
+      else if (e.key === 'ArrowUp') customHSV.v = Math.min(1, customHSV.v + step);
+      else if (e.key === 'ArrowDown') customHSV.v = Math.max(0, customHSV.v - step);
+      else used = false;
+      if (used) { e.preventDefault(); syncPicker(); applyCustom(currentHex()); }
+    });
+    hueEl.addEventListener('input', function () {
+      customHSV.h = Number(hueEl.value);
+      syncPicker();
+      applyCustom(currentHex());
+    });
+    hexEl.addEventListener('change', function () {
+      var m = /^#?([0-9a-fA-F]{6})$/.exec(hexEl.value.trim());
+      if (!m) { syncPicker(); return; }
+      var c = hexToRgb('#' + m[1]);
+      customHSV = rgbToHsv(c.r, c.g, c.b);
+      syncPicker();
+      applyCustom('#' + m[1].toLowerCase());
+    });
+    function rgbField(el) {
+      el.addEventListener('change', function () {
+        var r = Math.min(255, Math.max(0, Number(rEl.value) || 0));
+        var g = Math.min(255, Math.max(0, Number(gEl.value) || 0));
+        var b = Math.min(255, Math.max(0, Number(bEl.value) || 0));
+        customHSV = rgbToHsv(r, g, b);
+        syncPicker();
+        applyCustom(rgbToHex(r, g, b));
+      });
+    }
+    rgbField(rEl); rgbField(gEl); rgbField(bEl);
+    pickerEl.querySelector('.cpick-done').addEventListener('click', function () { closePicker(false); });
+    pickerEl.querySelector('.cpick-cancel').addEventListener('click', function () { closePicker(true); });
+    pickerEl.querySelector('.cpick-x').addEventListener('click', function () { closePicker(true); });
+    pickerEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); closePicker(true); }
+    });
+    customBtn.addEventListener('click', function () {
+      if (pickerEl.hidden) openPicker(); else closePicker(true);
+    });
 
     /* --- layers --- */
     function makeTexture(source) {

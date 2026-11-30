@@ -117,19 +117,14 @@
         padding:0; position:relative; flex:none;
       }
       .sw.on{ border-color:var(--accent); box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
-      /* The custom circle is plain CSS (the native swatch paints
-         unreliably on Android); the invisible input on top opens the picker. */
-      .sw-custom{ position:relative; width:38px; height:38px; flex:none; }
+      /* The custom slot is a button that opens the in-page picker below. */
+      .sw-custom{ position:relative; width:38px; height:38px; flex:none; background:none; border:0; padding:0; cursor:pointer; }
+      .sw-custom:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:50%; }
       .sw-disc{
         width:38px; height:38px; border-radius:50%; border:2px solid var(--line);
         display:block; pointer-events:none;
       }
       .sw-disc.on{ border-color:var(--accent); box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
-      .sw-custom input.sw-color{
-        position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0;
-        opacity:0; cursor:pointer;
-      }
-      .sw-custom input.sw-color:focus-visible ~ .sw-disc{ outline:2px solid var(--accent); outline-offset:2px; }
       .sw-plus{
         position:absolute; right:-3px; bottom:-3px; width:18px; height:18px; border-radius:50%;
         background:var(--ink); color:var(--bg); font-size:13px; font-weight:800; line-height:1;
@@ -138,6 +133,37 @@
       .color-row{ display:flex; align-items:center; gap:12px; margin-top:12px; }
       .color-name{ font-weight:800; font-size:14px; }
       .color-hex{ color:var(--muted); font-size:12.5px; font-weight:700; text-transform:uppercase; }
+      /* custom color picker (same on every device — no native picker) */
+      .cpick{ margin-top:12px; border:1.5px solid var(--line); border-radius:14px; background:var(--panel2); padding:14px; }
+      .cpick-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+      .cpick-head span{ font-weight:800; font-size:14px; }
+      .cpick-x{ background:none; border:0; color:var(--muted); font-size:20px; line-height:1; width:32px; height:32px; cursor:pointer; border-radius:8px; }
+      .cpick-x:hover{ color:var(--ink); background:var(--panel); }
+      .cpick .sv{ position:relative; height:180px; border-radius:10px; touch-action:none; cursor:crosshair; }
+      .cpick .sv:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+      .sv-knob{ position:absolute; width:18px; height:18px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 1px 4px rgba(0,0,0,.4); transform:translate(-50%,-50%); pointer-events:none; }
+      .cpick .hue{ -webkit-appearance:none; appearance:none; width:100%; height:14px; border-radius:7px; margin:12px 0 4px; padding:0; background:linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); cursor:pointer; }
+      .cpick .hue::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; width:20px; height:20px; border-radius:50%; background:#fff; border:2px solid rgba(0,0,0,.3); box-shadow:0 1px 4px rgba(0,0,0,.4); cursor:pointer; }
+      .cpick .hue::-moz-range-thumb{ width:18px; height:18px; border-radius:50%; background:#fff; border:2px solid rgba(0,0,0,.3); box-shadow:0 1px 4px rgba(0,0,0,.4); cursor:pointer; }
+      .cpick-fields{ display:flex; align-items:flex-end; gap:8px; margin-top:10px; }
+      .cpick-prev{ width:38px; height:38px; flex:none; border-radius:50%; border:2px solid var(--line); }
+      .cpick-fields label{ display:flex; flex-direction:column; gap:3px; font-size:11px; font-weight:700; color:var(--muted); }
+      .cpick-fields input{ width:100%; min-width:0; background:var(--panel); border:1.5px solid var(--line); border-radius:9px; color:var(--ink); font:inherit; font-size:13px; font-weight:700; padding:7px 8px; }
+      .cpick-fields .f-hex{ flex:1 1 auto; }
+      .cpick-fields .f-num{ flex:0 0 52px; }
+      .cpick-fields input[type=number]::-webkit-outer-spin-button, .cpick-fields input[type=number]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+      .cpick-fields input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
+      .cpick-fields input:focus{ outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
+      .cpick-actions{ display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+      @media (max-width:900px){
+        /* Phones: tighten the picker so Done stays above the fold below the sticky stage. */
+        .cpick{ padding:12px; }
+        .cpick-head{ margin-bottom:8px; }
+        .cpick .sv{ height:140px; }
+        .cpick .hue{ margin:10px 0 4px; }
+        .cpick-fields{ margin-top:8px; }
+        .cpick-actions{ margin-top:10px; }
+      }
       /* upload */
       .drop{
         border:1.5px dashed var(--line); border-radius:14px; background:var(--panel2);
