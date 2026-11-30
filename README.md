@@ -10,18 +10,7 @@
 
 <p align="center"><b>Design hoodies, t-shirts &amp; sweatshirts in real 3D.</b> Pick a colour, upload your logo, place it right on the cloth.</p>
 
-<p align="center"><a href="https://vauth.github.io/Designite/"><img src="https://img.shields.io/badge/Live_Demo-Try_it_now-e8480f?style=for-the-badge" alt="Try the live demo"></a></p>
-
-## How to run
-
-Open the [live demo](https://vauth.github.io/Designite/), or run it locally:
-
-```sh
-python3 -m http.server 8000
-# open http://localhost:8000
-```
-
-The models load over HTTP, so don't open `index.html` by double-clicking.
+<p align="center"><a href="https://vauth.github.io/Designite/"><img src="https://img.shields.io/badge/Live_Demo-Try_it_now-e8480f?style=flat" alt="Try the live demo"></a></p>
 
 ## Features
 
@@ -33,3 +22,14 @@ The models load over HTTP, so don't open `index.html` by double-clicking.
 - **Views &amp; snapshot** — Front, ¾, Back, Left side, auto-spin, 1200×1200 PNG export (transparent option)
 - **Responsive** — laptop, tablet, phone, portrait &amp; landscape; touch drag works
 - **Offline except fonts** — three.js bundled locally; only Google Fonts need the network
+
+## How to run
+
+Open the [live demo](https://vauth.github.io/Designite/), or run it locally:
+
+```sh
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+The models load over HTTP, so don't open `index.html` by double-clicking.
