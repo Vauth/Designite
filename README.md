@@ -45,7 +45,7 @@ into the HTML — the page loads each file by path.
 
 ## Scope
 
-- Garments: hoodie and t-shirt only
+- Garments: hoodie, t-shirt and sweatshirt
 - Garment colour (presets + custom picker)
 - Upload a transparent logo/image, place it on the front or back, drag to
   move, handles to resize/rotate

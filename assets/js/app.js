@@ -2,11 +2,15 @@
     'use strict';
     /* ============================================================
        STATE & DATA
-       Two real GLB garments (user-supplied Sketchfab exports).
+       Three real GLB garments (user-supplied Sketchfab exports).
        - hoodie.glb: loader transform already lands Y-up, front +Z.
        - tshirt.glb: the Sketchfab wrapper nodes carry rotations that
          tilt the shirt; its raw geometry is Y-up with front +Z, so
          those two wrapper nodes are reset to identity after load.
+       - sweatshirts.glb: raw geometry is Z-up (height runs along Z),
+         so the .fbx wrapper's rotation is load-bearing — it is what
+         turns the garment Y-up — and nothing is stripped. Front +Z
+         (the small neck-label mesh sits on the back, -Z).
 
        PRINT MODEL
        A print is anchored to a real surface point + normal in
@@ -28,7 +32,8 @@
     ============================================================ */
     var GARMENTS = {
       hoodie: { name: 'Pullover Hoodie', sub: 'Real 3D model', url: 'assets/models/hoodie_0_ukm7.glb', strip: [] },
-      tee:    { name: 'Classic T-Shirt', sub: 'Real 3D model', url: 'assets/models/t_shirt.glb', strip: ['Sketchfab_model', 'GLTF_SceneRootNode'] }
+      tee:    { name: 'Classic T-Shirt', sub: 'Real 3D model', url: 'assets/models/t_shirt.glb', strip: ['Sketchfab_model', 'GLTF_SceneRootNode'] },
+      sweatshirt: { name: 'Sweatshirt', sub: 'Real 3D model', url: 'assets/models/sweatshirts.glb', strip: [] }
     };
     var COLORS = [
       { name: 'Jet Black',    hex: '#17181c' }, { name: 'Pure White',  hex: '#f4f4f2' },
@@ -938,7 +943,7 @@
     function loadGarment(key) {
       state.garment = key;
       if (garmentCache[key]) { setLoading(false); activateGarment(key); return; }
-      setLoading(true, 'Loading the ' + (key === 'hoodie' ? 'hoodie' : 't-shirt') + '…');
+      setLoading(true, 'Loading the ' + GARMENTS[key].name + '…');
       // A garment already in flight is never fetched twice: rapid
       // switching used to start parallel loads of the same 7–14 MB
       // file, racing each other to fill the cache.
