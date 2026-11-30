@@ -231,7 +231,9 @@
       }
       @media (max-width:640px){
         .stage-bottom{ flex-direction:column; align-items:stretch; gap:8px; }
-        .viewbar{ justify-content:space-between; }
+        /* A content-sized pill, centred: spreading the four buttons
+           across the full width left wide uneven gaps at ~500-640px. */
+        .viewbar{ width:fit-content; margin:0 auto; }
         .viewbar button{ padding:6px 10px; }
         .stage-actions{ justify-content:flex-start; }
       }

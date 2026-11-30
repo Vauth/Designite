@@ -1893,6 +1893,7 @@
       hintDismissed = false; updateDragHint();
       state.selectedId = L.id;
       scheduleDecals(); renderLayers();
+      revealEditor();
       // quiet: a multi-file add toasts once for the whole batch
       // (in handleFiles) instead of once per file.
       if (!quiet) toast(L.name + ' added — drag it right on the garment to place it anywhere.');
@@ -1958,6 +1959,13 @@
       applyLayerOrder();
       scheduleDecals(); renderLayers();
     }
+    // When a print is selected its editor opens below the list — bring
+    // it into view, or the panel can leave it entirely below the fold.
+    // 'nearest' only scrolls when the editor is not already visible.
+    function revealEditor() {
+      var ed = document.querySelector('#editorMount .editor');
+      if (ed) ed.scrollIntoView({ block: 'nearest' });
+    }
     function renderLayers() {
       var list = $('layerList');
       list.innerHTML = '';
@@ -2005,6 +2013,9 @@
           // or a keyboard user loses their place on every interaction.
           var m = document.querySelector('[data-lid="' + L.id + '"] .layer-main');
           if (m) m.focus();
+          // The editor opens below the list: bring it into view, or a laptop
+          // user sees nothing change after selecting a print.
+          if (state.selectedId === L.id) revealEditor();
         });
         row.querySelector('[data-act="vis"]').addEventListener('click', function () {
           L.visible = !L.visible; scheduleDecals(); renderLayers();
@@ -2037,6 +2048,7 @@
       var yMin = Math.round((b.minY - chestY) * 100), yMax = Math.round((b.maxY - chestY) * 100);
       mount.innerHTML =
         '<div class="editor"><h3>Position — ' + escHtml(L.name) + '</h3>' +
+        (L.visible ? '' : '<p class="tip">This print is hidden, so it is not on the garment right now. Use the eye button in its row to show it again.</p>') +
         '<p class="tip">Drag the print right on the garment: body to move it anywhere on the cloth, corners to resize, top handle to rotate. Sliders below do the same job precisely. Done, Esc, or a tap on empty space deselects it.</p>' +
         '<div class="ctl"><div class="ctl-head"><label for="ed-size">Size</label><output id="ed-size-o"></output></div>' +
         '<input type="range" id="ed-size" min="60" max="820" step="2"></div>' +

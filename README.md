@@ -15,7 +15,6 @@ rotate it by hand, right on the cloth. The garments are real 3D model files
 so it wraps around every curve and fold instead of sitting on top like a
 flat sticker.
 
-
 ## Live demo
 
 **https://vauth.github.io/Designite/**
